@@ -291,8 +291,12 @@ export async function withPictures(hits: Hit[]): Promise<Hit[]> {
   return hits.map((h) => (h.image ? h : { ...h, image: pictures.get(h.id) ?? null }));
 }
 
-/** The rarities the owners mostly collect: illustration rares and the other high rarities above a plain holo. */
-const FANCY = 'illustration|secret|ultra|hyper|shiny|crown|full art|mega|amazing|radiant|black white|rgb|pikachu';
+/**
+ * The rarities the owners mostly collect: illustration rares and the other high rarities above a plain holo.
+ * Promos count too (owner, 26 Dec 2026): a full-art promo is filed only as "Promo", the card database has
+ * nothing that tells it from a plain one, and leaving them all out hid cards he wanted (a full-art Greninja ex).
+ */
+const FANCY = 'illustration|secret|ultra|hyper|shiny|crown|full art|mega|amazing|radiant|black white|rgb|pikachu|promo';
 const fancyPart = (on: boolean) => (on ? `&rarity=${encodeURIComponent(FANCY)}` : '');
 
 /**
