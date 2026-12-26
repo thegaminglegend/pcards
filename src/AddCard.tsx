@@ -13,6 +13,10 @@ import { TallyBar, useTally } from './Tally.tsx';
 import { SearchBox } from './SearchBox.tsx';
 import { ToTop } from './ToTop.tsx';
 import { t } from './i18n/index.ts';
+import { onFindArtist } from './artist.ts';
+
+/** The most cards one answer inside a filter holds (the server's `MOST_WITHIN`). */
+const MOST = 400;
 
 /**
  * Find cards to add. Type a name (English or Chinese, with a card number if you know it), or leave
@@ -30,7 +34,7 @@ async function shrink(file: Blob): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t.find.cantPrepare))), 'image/jpeg', 0.88));
 }
 
-/** While a set is open it has its own step back: Back returns to the expansions, not out of the add screen. */
+/** While a set or an artist is picked it has its own step back: Back takes that filter off, not the whole add screen. */
 function SetLayer({ onBack }: { onBack: () => void }) {
   useBackLayer(onBack);
   return null;
@@ -56,8 +60,14 @@ export function ScanButton({ onPhoto, label, icon = 'camera' }: { onPhoto: (file
   );
 }
 
-export function AddCard({ list, photo, startLive = false, onClose, onChanged }: { list: ListName; photo?: File | null; startLive?: boolean; onClose: () => void; onChanged: () => void }) {
+export function AddCard({ list, photo, artist: firstArtist = null, startLive = false, onClose, onChanged }: { list: ListName; photo?: File | null; /** Open on everything this artist drew. */ artist?: string | null; startLive?: boolean; onClose: () => void; onChanged: () => void }) {
   const [q, setQ] = useState('');
+  // The search can be kept inside one expansion (picked by its logo) and inside one artist's cards
+  // (picked from the names offered while typing, or from a card's page). Each shows as a chip with a
+  // cross, so it is plain why not every card is showing and how to get them back.
+  const [artist, setArtist] = useState<string | null>(firstArtist);
+  // Artists whose name matches what is being typed.
+  const [named, setNamed] = useState<string[]>([]);
   // Illustration rares and the other high rarities are what the owners mostly look for, so that's the starting choice.
   const [fancy, setFancy] = useState(() => localStorage.getItem('searchFancy') !== '0');
   const [series, setSeries] = useState<Series[] | null>(null);
@@ -80,6 +90,23 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
   };
   // A found card opened for a closer look, over this screen.
   const [look, setLook] = useState<string | null>(null);
+  // An artist's name tapped on a card's page opened over this screen: close the card and show their cards.
+  useEffect(
+    () =>
+      onFindArtist((name) => {
+        setLook(null);
+        // The card's page gives its step in the history back as it closes; the filter takes its own
+        // step only once that has settled (two at the same moment leave Back one step out).
+        setTimeout(() => {
+          setLive(false);
+          setScanned(null);
+          setQ('');
+          setSet(null);
+          setArtist(name);
+        }, 150);
+      }),
+    [],
+  );
   // Until the first card is on the price check, the hint line also says what the tag on each card does.
   const pile = useTally();
   useBackLayer(onClose);
@@ -143,7 +170,9 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
     }
   };
 
-  const searching = q.trim().replace(/\d+/g, '').trim().length >= (/[㐀-鿿]/.test(q) ? 1 : 2);
+  const inside = !!set || !!artist;
+  // Inside a filter a card number alone is a search ("215" in this expansion); over every card it needs a name.
+  const searching = q.trim().replace(/\d+/g, '').trim().length >= (/[㐀-鿿]/.test(q) ? 1 : 2) || (inside && q.trim().length > 0);
 
   useEffect(() => localStorage.setItem('searchFancy', fancy ? '1' : '0'), [fancy]);
   useEffect(() => {
@@ -152,20 +181,34 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
       .then(setSeries)
       .catch((e: Error) => setError(e.message));
   }, []);
-  // The cards to show: what was typed, or the picked expansion.
+  // Artists to offer for what is typed (not while already looking at one artist's cards).
   useEffect(() => {
-    if (!searching && !set) {
+    const typed = q.trim();
+    if (artist || typed.length < 2 || /\d/.test(typed)) {
+      setNamed([]);
+      return;
+    }
+    const stop = new AbortController();
+    const wait = setTimeout(() => void api.artists(typed, stop.signal).then(setNamed, () => {}), 300);
+    return () => {
+      clearTimeout(wait);
+      stop.abort();
+    };
+  }, [q, artist]);
+  // The cards to show: what was typed, kept inside the picked expansion and artist when there are any.
+  useEffect(() => {
+    if (!searching && !inside) {
       setHits(null);
       return;
     }
-    // Opening a set starts clean; while typing a search, the last results stay until the new ones come.
+    // Opening a set or an artist starts clean; while typing a search, the last results stay until the new ones come.
     if (!searching) setHits(null);
     const stop = new AbortController();
     const wait = setTimeout(
       () => {
         setBusy(true);
         setError('');
-        (searching ? api.search(q, fancy, stop.signal) : api.setCards(set!.id, fancy, stop.signal))
+        (searching || artist ? api.search(searching ? q : '', fancy, stop.signal, { set: set?.id, artist: artist ?? undefined }) : api.setCards(set!.id, fancy, stop.signal))
           .then(setHits)
           .catch((e: Error) => e.name !== 'AbortError' && setError(e.message))
           .finally(() => !stop.signal.aborted && setBusy(false));
@@ -176,13 +219,13 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
       clearTimeout(wait);
       stop.abort();
     };
-  }, [q, fancy, set, searching]);
+  }, [q, fancy, set, artist, searching, inside]);
 
-  const showingList = !searching && !set && !scanned && !reading && !!series;
+  const showingList = !searching && !inside && !scanned && !reading && !!series;
   useLayoutEffect(() => {
     onList.current = showingList;
     if (body.current) body.current.scrollTop = showingList ? listScroll.current : 0;
-  }, [showingList, set]);
+  }, [showingList, set, artist]);
 
   const onChange = (id: string, now: ListName | null) => {
     const mark = (all: SearchHit[]) => all.map((h) => (h.id === id ? { ...h, list: now } : h));
@@ -200,7 +243,7 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
   );
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-label={t.find.addTo[list]}>
+    <div className={`sheet ${firstArtist ? 'sheet--over' : ''}`} role="dialog" aria-modal="true" aria-label={t.find.addTo[list]}>
       <header className="sheet-bar sheet-bar--search">
         <button className="btn" onClick={goBack}>
           <Icon name="back" /> {t.common.back}
@@ -211,7 +254,7 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
             keepPlace();
             setQ(v);
           }}
-          placeholder={t.find.searchPlaceholder}
+          placeholder={inside ? t.find.searchInside : t.find.searchPlaceholder}
           label={t.find.searchLabel}
         />
         {liveReady && (
@@ -238,7 +281,7 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
         </div>
         {error && <p className="note note--bad">{error}</p>}
 
-        {(reading || scanned) && !searching && !set && (
+        {(reading || scanned) && !searching && !inside && (
           <section className="scan">
             {reading && <Loader label={reading === 'deep' ? t.find.readingDeep : t.find.readingPhoto} />}
             {scanned && !reading && (
@@ -287,18 +330,64 @@ export function AddCard({ list, photo, startLive = false, onClose, onChanged }: 
           </section>
         )}
 
-        {set && !searching && <SetLayer onBack={() => setSet(null)} />}
-        {set && !searching && (
-          <h2 className="set-title">
-            {set.logo ? <img src={set.logo} alt="" /> : null}
-            <span>{set.name}</span>
-          </h2>
+        {/* One step back for the filters together, so swapping an expansion for an artist moves nothing in the history. */}
+        {/* The artist this screen was opened on has no step of its own: Back goes to the card it came from. */}
+        {(set || (artist && artist !== firstArtist)) && (
+          <SetLayer
+            onBack={() => {
+              setSet(null);
+              setArtist(null);
+            }}
+          />
         )}
-        {(searching || set) && busy && !hits && <Placeholders kind="hits" />}
-        {(searching || set) && hits?.length === 0 && !busy && <p className="note">{fancy ? t.find.noFancy : t.find.noCards}</p>}
-        {(searching || set) && hits && hits.length > 0 && <Hits hits={hits} onChange={onChange} onLook={setLook} />}
+        {inside && (
+          <div className="within" role="group" aria-label={t.find.onlyIn}>
+            <span className="within-word">{t.find.onlyIn}</span>
+            {set && (
+              <span className="within-chip">
+                {set.logo ? <img src={set.logo} alt="" /> : null}
+                <b>{set.name}</b>
+                <button onClick={() => setSet(null)} aria-label={t.find.dropFilter(set.name)} title={t.find.dropFilter(set.name)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            )}
+            {artist && (
+              <span className="within-chip">
+                <Icon name="brush" size={15} />
+                <b>{t.find.artistChip(artist)}</b>
+                <button onClick={() => setArtist(null)} aria-label={t.find.dropFilter(t.find.artistChip(artist))} title={t.find.dropFilter(t.find.artistChip(artist))}>
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+        {named.length > 0 && !artist && (
+          <div className="artists" role="group" aria-label={t.find.artists}>
+            <span className="within-word">{t.find.artists}</span>
+            {named.map((name) => (
+              <button
+                key={name}
+                className="chip"
+                title={t.find.artistCards(name)}
+                onClick={() => {
+                  keepPlace();
+                  setQ('');
+                  setArtist(name);
+                }}
+              >
+                <Icon name="brush" size={15} /> {name}
+              </button>
+            ))}
+          </div>
+        )}
+        {(searching || inside) && busy && !hits && <Placeholders kind="hits" />}
+        {(searching || inside) && hits?.length === 0 && !busy && <p className="note">{inside && searching ? t.find.noneInside : fancy ? t.find.noFancy : t.find.noCards}</p>}
+        {(searching || inside) && hits && hits.length > 0 && <Hits hits={hits} onChange={onChange} onLook={setLook} />}
+        {inside && hits && hits.length >= MOST && <p className="hint">{t.find.capped(MOST)}</p>}
 
-        {!searching && !set && !scanned && !reading && (
+        {!searching && !inside && !scanned && !reading && (
           <>
             {!series && !error && <Placeholders kind="sets" count={16} />}
             {series?.map((s) => (

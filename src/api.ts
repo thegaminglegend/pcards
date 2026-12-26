@@ -28,7 +28,11 @@ export const api = {
   /** A card's page, whether or not it's on a list. */
   look: (id: string) => call<CardDetail>(`/look/${encodeURIComponent(id)}`),
   lookHistory: (c: CardDetail) => call<{ history: PricePoint[]; trend: Trend }>(`/look/${encodeURIComponent(c.id)}/history?product=${c.productId ?? ''}&variant=${encodeURIComponent(c.variant)}&now=${c.trend.now ?? ''}`),
-  search: (q: string, fancy: boolean, signal?: AbortSignal) => call<SearchHit[]>(`/search?q=${encodeURIComponent(q)}&${fancyPart(fancy)}`, { signal }),
+  /** `within` keeps the search inside one expansion, one artist's cards, or both. */
+  search: (q: string, fancy: boolean, signal?: AbortSignal, within: { set?: string; artist?: string } = {}) =>
+    call<SearchHit[]>(`/search?q=${encodeURIComponent(q)}&${fancyPart(fancy)}${within.set ? `&set=${encodeURIComponent(within.set)}` : ''}${within.artist ? `&artist=${encodeURIComponent(within.artist)}` : ''}`, { signal }),
+  /** Artists whose name matches what is being typed. */
+  artists: (q: string, signal?: AbortSignal) => call<string[]>(`/artists?q=${encodeURIComponent(q)}`, { signal }),
   /** Cards the live scanner named, as found cards with pictures. */
   worth: (ids: string[]) => call<Record<string, number | null>>(`/worth?ids=${ids.map(encodeURIComponent).join(',')}`),
   hits: (ids: string[]) => call<SearchHit[]>(`/hits?ids=${ids.map(encodeURIComponent).join(',')}`),

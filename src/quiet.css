@@ -4812,3 +4812,92 @@ details[open] > summary .when-shut {
     padding: 22px;
   }
 }
+
+
+/* ── What the card search is kept inside (an expansion, an artist), and the artists offered while typing ── */
+/* Each filter is a chip that says what it is and carries its own cross: why not every card shows, and the way back. */
+.within,
+.artists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.within-word {
+  color: var(--muted);
+  font-size: 13px;
+}
+.within-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--edge-2);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 14px;
+}
+.within-chip img {
+  height: 22px;
+  max-width: 72px;
+  object-fit: contain;
+}
+.within-chip b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.within-chip button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.within-chip button:hover {
+  background: var(--field-hover);
+  color: var(--text);
+}
+@media (max-width: 699px) {
+  .within-chip {
+    min-height: 44px;
+  }
+  .within-chip button {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* Opened from a card's page that may itself sit in a later sheet (You, a profile): this one goes on top. */
+.sheet--over {
+  z-index: 25;
+}
+/* A card's artist, on its page: plain words, the name a quiet link to everything they drew. */
+.detail-artist {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.artist-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.artist-link:hover {
+  text-decoration-color: currentColor;
+}

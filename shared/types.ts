@@ -37,6 +37,8 @@ export interface WishCard {
   setName: string;
   number: string;
   rarity: string;
+  /** Who drew it, as printed on the card; empty until the card database has said. */
+  artist: string;
   /** A TCGdex image address without size or type, or a whole TCGplayer picture address. Use `pic()` to show it. */
   image: string;
   /** TCGplayer's printing name: "Holofoil", "Normal", "Reverse Holofoil"… */

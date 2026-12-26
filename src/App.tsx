@@ -1,6 +1,7 @@
 import { Loader, Placeholders } from './Loading.tsx';
 import { TallyBar } from './Tally.tsx';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onFindArtist } from './artist.ts';
 import { Icon } from './Icon.tsx';
 import type { ListName, Status, WishCard } from '../shared/types.ts';
 import { AddCard, ScanButton } from './AddCard.tsx';
@@ -105,6 +106,19 @@ export function App() {
   const [sort, setSort] = useState<Sort>('added');
   const [filter, setFilter] = useState<Filter>('all');
   const [find, setFind] = useState('');
+  // An artist's name tapped on a card's page opens the find screen on everything they drew (the find screen answers itself when it is already open).
+  const [artistFirst, setArtistFirst] = useState<string | null>(null);
+  const addingNow = useRef(false);
+  addingNow.current = adding;
+  useEffect(
+    () =>
+      onFindArtist((name) => {
+        if (addingNow.current) return;
+        setArtistFirst(name);
+        setAdding(true);
+      }),
+    [],
+  );
 
   const load = useCallback(() => {
     api
@@ -150,7 +164,7 @@ export function App() {
   const mine = useMemo(() => (cards ?? []).filter((c) => c.list === tab), [cards, tab]);
   const shown = useMemo(() => {
     const words = find.toLowerCase().trim();
-    const list = mine.filter((c) => (!words || `${c.name} ${c.setName} ${c.number}`.toLowerCase().includes(words)) && matches[filter](c));
+    const list = mine.filter((c) => (!words || `${c.name} ${c.setName} ${c.number} ${c.artist}`.toLowerCase().includes(words)) && matches[filter](c));
     const price = (c: WishCard) => c.trend.now ?? -1;
     const moved = (c: WishCard) => c.trend.d30 ?? c.trend.d7;
     const by: Record<Sort, (a: WishCard, b: WishCard) => number> = {
@@ -351,10 +365,12 @@ export function App() {
       {adding && (
         <AddCard
           list={tab}
+          artist={artistFirst}
           photo={photo}
           startLive={liveFirst}
           onClose={() => {
             setAdding(false);
+            setArtistFirst(null);
             setLiveFirst(false);
             setPhoto(null);
           }}

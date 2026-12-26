@@ -94,7 +94,7 @@ export function DisplayBinder({ cards, onOpen, shown, hideWorth }: { cards: Wish
   const placed = useMemo(() => new Set((pages ?? []).flatMap((p) => p.slots).filter((id): id is string => !!id)), [pages]);
   const tray = useMemo(() => {
     const words = find.toLowerCase().trim();
-    return cards.filter((c) => !placed.has(c.id) && (!words || `${c.name} ${c.setName}`.toLowerCase().includes(words))).sort((a, b) => natural(a.setId, b.setId) || natural(a.number, b.number));
+    return cards.filter((c) => !placed.has(c.id) && (!words || `${c.name} ${c.setName} ${c.artist}`.toLowerCase().includes(words))).sort((a, b) => natural(a.setId, b.setId) || natural(a.number, b.number));
   }, [cards, placed, find]);
 
   /** Changes the arrangement and saves it a moment later (so a burst of taps is one save). */

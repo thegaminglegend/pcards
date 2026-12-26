@@ -11,6 +11,7 @@ import { Change } from './Gallery.tsx';
 import { HoloCard } from './HoloCard.tsx';
 import { Pick } from './Pick.tsx';
 import { t } from './i18n/index.ts';
+import { findArtist } from './artist.ts';
 
 /** One card, big: hold and turn it, read its price and where the price has been, and jump to TCGplayer. */
 export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange, from }: { id: string; around?: string[]; onGo?: (id: string) => void; onClose: () => void; onChanged: () => void; onListChange?: (id: string, now: ListName | null) => void; /** Whose binder it was opened from, when not your own. */ from?: string }) {
@@ -217,6 +218,16 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
             {card.rarity && card.rarity !== 'None' && ` · ${card.rarity}`}
             <span className="detail-status"> · {status}</span>
           </p>
+          {/* Who drew it: a tap shows everything else they drew. */}
+          {card.artist && (
+            <p className="detail-artist">
+              {t.detail.artBy(
+                <button className="artist-link" onClick={() => findArtist(card.artist)} title={t.detail.artByMore(card.artist)}>
+                  {card.artist}
+                </button>,
+              )}
+            </p>
+          )}
           {card.saved && card.variants.length > 1 && (
             <div className="field field--row">
               <span>{t.detail.printing}</span>

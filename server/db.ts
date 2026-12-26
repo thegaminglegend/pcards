@@ -68,6 +68,7 @@ const tables = (suffix = '') => `
   CREATE TABLE IF NOT EXISTS cards${suffix} (owner INTEGER NOT NULL, id TEXT NOT NULL, ${CARD_COLUMNS}, PRIMARY KEY (owner, id));
   CREATE TABLE IF NOT EXISTS prices${suffix} (card_id TEXT NOT NULL, variant TEXT NOT NULL, d TEXT NOT NULL, p REAL NOT NULL, low REAL, PRIMARY KEY (card_id, variant, d));
   CREATE TABLE IF NOT EXISTS pages${suffix} (owner INTEGER NOT NULL, pos INTEGER NOT NULL, title TEXT NOT NULL, size INTEGER NOT NULL, slots TEXT NOT NULL, shown INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (owner, pos));
+  CREATE TABLE IF NOT EXISTS artists (card_id TEXT PRIMARY KEY, artist TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS nicknames${suffix} (owner INTEGER NOT NULL, nick TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (owner, nick));
   CREATE TABLE IF NOT EXISTS sessions${suffix} (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, owner INTEGER NOT NULL, user_id INTEGER);
 `;
@@ -333,4 +334,17 @@ export function deleteCollection(owner: number) {
   db.prepare('DELETE FROM identities WHERE user_id IN (SELECT id FROM users WHERE owner_id = ?)').run(owner);
   db.prepare('DELETE FROM users WHERE owner_id = ?').run(owner);
   db.prepare('DELETE FROM owners WHERE id = ?').run(owner);
+}
+
+/**
+ * Who drew each card. A fact about the card, not about anyone's copy, so it is kept once for every
+ * collection (as prices are) in a table of its own: nothing in the lists themselves changed to hold it.
+ * Read into memory once; cards added before this existed are filled in by the next price refresh.
+ */
+const artists = new Map((db.prepare('SELECT card_id, artist FROM artists').all() as unknown as { card_id: string; artist: string }[]).map((r) => [r.card_id, r.artist]));
+export const artistOf = (cardId: string) => artists.get(cardId) ?? '';
+export function saveArtist(cardId: string, artist: string) {
+  if (!artist || artists.get(cardId) === artist) return;
+  db.prepare('INSERT INTO artists (card_id, artist) VALUES (?, ?) ON CONFLICT (card_id) DO UPDATE SET artist = excluded.artist').run(cardId, artist);
+  artists.set(cardId, artist);
 }

@@ -6,14 +6,14 @@ import { readTrend } from '../shared/trend.ts';
 import type { BinderPage, CardDetail, FriendState, ListName, Person, PersonBinder, Profile, SearchHit, Status, WishCard } from '../shared/types.ts';
 import { collectionOf, decide, githubOn, googleOn, hideCollection, isAdmin, lockTheDoor, passwordSet, plainText, removePerson, setApproval, signupState } from './auth.ts';
 import { backUp, exportLists } from './backup.ts';
-import { DATA_DIR, allCards, allOwners, db, history, HOME, nicknamesOf, oneCard, ownerById, ownerBySlug, pricedGroups, removeCard, savePrice, type CardRow, type OwnerRow } from './db.ts';
+import { DATA_DIR, allCards, allOwners, artistOf, db, history, HOME, nicknamesOf, oneCard, ownerById, ownerBySlug, pricedGroups, removeCard, saveArtist, savePrice, type CardRow, type OwnerRow } from './db.ts';
 import { backfillCard, historyOf, latestPrice, progress, syncHistory } from './history.ts';
 import { addressOf, allowance, PROXY } from './limits.ts';
 import { knownPackSet, openPacks, packPrice, packSets } from './packs.ts';
 import { scan, scannerReady } from './scan.ts';
 import { shopPicture } from './sources.ts';
 import { builtIn } from './sources.ts';
-import { allSeries, fetchCard, pokemonCalled, search, setCards, variantKey, type Hit } from './sources.ts';
+import { allSeries, artistName, artistsCalled, fetchCard, pokemonCalled, search, setCards, variantKey, type Hit } from './sources.ts';
 
 // Behind a tunnel or proxy, TRUST_PROXY (1, or `cloudflare`) lets the server see the visitor's real
 // address and that the page is on HTTPS. Exactly one proxy is believed: the visitor's address is the
@@ -42,7 +42,7 @@ const idLike = (id: unknown): id is string => typeof id === 'string' && /^[^\s/\
 // is their account, or for the shared password their address.
 const perMinute = allowance(300, 60_000);
 const heavyPerMinute = allowance(60, 60_000);
-const ASKS_OUT = new Set(['GET /api/search', 'GET /api/look/:id', 'GET /api/hits', 'GET /api/worth', 'GET /api/sets', 'GET /api/sets/:id/cards', 'GET /api/picture/:id', 'POST /api/cards', 'PATCH /api/cards/:id', 'GET /api/packs/sets', 'GET /api/packs/price/:id', 'GET /api/export', 'GET /api/people', 'GET /api/people/:slug', 'GET /api/people/:slug/binder', 'PATCH /api/collection', 'DELETE /api/friends/:slug']);
+const ASKS_OUT = new Set(['GET /api/search', 'GET /api/artists', 'GET /api/look/:id', 'GET /api/hits', 'GET /api/worth', 'GET /api/sets', 'GET /api/sets/:id/cards', 'GET /api/picture/:id', 'POST /api/cards', 'PATCH /api/cards/:id', 'GET /api/packs/sets', 'GET /api/packs/price/:id', 'GET /api/export', 'GET /api/people', 'GET /api/people/:slug', 'GET /api/people/:slug/binder', 'PATCH /api/collection', 'DELETE /api/friends/:slug']);
 const HEAVY = new Set(['GET /api/look/:id/history', 'POST /api/packs/open', 'POST /api/scan', 'POST /api/refresh', 'PUT /api/pages']);
 app.addHook('onRequest', async (req, reply) => {
   const route = `${req.method} ${req.routeOptions.url ?? ''}`;
@@ -69,6 +69,7 @@ function view(c: CardRow): CardDetail {
     setName: c.set_name,
     number: c.number,
     rarity: c.rarity,
+    artist: artistOf(c.id),
     image: c.image,
     variant: c.variant,
     variants: JSON.parse(c.variants) as string[],
@@ -108,6 +109,7 @@ async function refreshCard(rows: CardRow[]) {
   const first = rows[0];
   if (!first) return;
   const src = await fetchCard(first.id);
+  saveArtist(src.id, src.artist);
   const v = src.variants.find((x) => variantKey(x.variant) === variantKey(first.variant)) ?? src.variants[0];
   const put = db.prepare("UPDATE cards SET variants = ?, product_id = COALESCE(?, product_id), price_updated = ?, image = CASE WHEN image = '' THEN ? ELSE image END WHERE owner = ? AND id = ?");
   // A card added before its listing was known was filed as "Normal" for want of anything better; once the
@@ -170,6 +172,7 @@ app.get<{ Params: { id: string } }>('/api/look/:id', async (req, reply) => {
       setName: src.setName,
       number: src.number,
       rarity: src.rarity,
+      artist: src.artist,
       image: src.image,
       variant: v?.variant ?? 'Normal',
       variants: src.variants.map((x) => x.variant),
@@ -211,11 +214,23 @@ app.get<{ Params: { id: string }; Querystring: { product?: string; variant?: str
   return { history: points, trend: readTrend(points) };
 });
 
-app.get<{ Querystring: { q?: string; fancy?: string } }>('/api/search', async (req, reply) => {
+// `set` and `artist` keep the search inside one expansion or one artist's cards (both may be given).
+app.get<{ Querystring: { q?: string; fancy?: string; set?: string; artist?: string } }>('/api/search', async (req, reply) => {
+  const set = idLike(req.query.set) ? req.query.set : undefined;
+  const artist = typeof req.query.artist === 'string' ? artistName(req.query.artist) || undefined : undefined;
   try {
-    return marked(req.owner, await search(String(req.query.q ?? '').slice(0, 80), req.query.fancy === '1', nicknamesOf(HOME)));
+    return marked(req.owner, await search(String(req.query.q ?? '').slice(0, 80), req.query.fancy === '1', nicknamesOf(HOME), { set, artist }));
   } catch (err) {
     return reply.code(502).send({ error: `Card search isn't answering (${why(err)}).` });
+  }
+});
+
+// Artists whose name matches what is being typed, offered above the found cards.
+app.get<{ Querystring: { q?: string } }>('/api/artists', async (req) => {
+  try {
+    return await artistsCalled(String(req.query.q ?? '').slice(0, 60));
+  } catch {
+    return [];
   }
 });
 
@@ -401,6 +416,7 @@ app.post<{ Body: { id?: string; list?: ListName } }>('/api/cards', async (req, r
     new Date().toISOString(),
     v?.market != null ? new Date().toISOString() : null,
   );
+  saveArtist(src.id, src.artist);
   const row = oneCard(owner, src.id)!;
   backfillCard(row);
   if (v?.market != null) savePrice(row.id, row.variant, today(), v.market, v.low, true);

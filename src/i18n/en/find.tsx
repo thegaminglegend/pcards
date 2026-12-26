@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 /** Which of the two lists a sentence is about. */
 type List = 'wish' | 'binder';
 
@@ -7,7 +8,19 @@ export const find = {
   scan: 'Scan',
   /** The screen's own name, for a screen reader. */
   addTo: { wish: 'Add to the wish list', binder: 'Add to the binder' },
-  searchPlaceholder: 'Name or card number',
+  searchPlaceholder: 'Name, number or artist',
+  /** The search box while the search is kept inside an expansion or an artist's cards. */
+  searchInside: 'Search these cards',
+  /** Before the chips that say what the search is kept inside; each chip's cross takes its filter off. */
+  onlyIn: 'Only in',
+  artistChip: (name: string) => `Art by ${name}`,
+  dropFilter: (what: string) => `Stop showing only ${what}`,
+  /** Before the artists whose name matches what was typed. */
+  artists: 'Artists',
+  artistCards: (name: string) => `Show every card drawn by ${name}`,
+  /** Under a very long answer that was cut short. */
+  capped: (n: number) => `Showing the newest ${n}. Type a name to narrow it down.`,
+  noneInside: 'Nothing matches inside this filter. Take the filter off to search every card.',
   searchLabel: 'Search cards',
   live: 'Live',
   card: 'Card',
@@ -74,6 +87,8 @@ export const detail = {
   turnHint: 'Drag to turn · tap to flip',
   pager: (at: number, total: number) => `${at} of ${total} · swipe here for the next`,
   printing: 'Printing',
+  artBy: (who: ReactNode) => <>Illustrated by {who}</>,
+  artByMore: (name: string) => `See every card drawn by ${name}`,
   marketPrice: 'Market price',
   atTarget: (price: string) => `At or under your target price of ${price}.`,
   ranges: { d7: '7D', d30: '30D', d90: '90D' },

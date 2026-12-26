@@ -49,7 +49,7 @@ function TheirBinder({ slug, onClose, onChanged }: { slug: string; onClose: () =
   }, [slug]);
   const shown = useMemo(() => {
     const words = find.toLowerCase().trim();
-    const cards = (binder?.cards ?? []).filter((c) => !words || `${c.name} ${c.setName} ${c.number}`.toLowerCase().includes(words));
+    const cards = (binder?.cards ?? []).filter((c) => !words || `${c.name} ${c.setName} ${c.number} ${c.artist}`.toLowerCase().includes(words));
     return cards.sort((a, b) => (b.trend.now ?? -1) - (a.trend.now ?? -1));
   }, [binder, find]);
   const hasPages = !!binder && binder.pages.length > 0;

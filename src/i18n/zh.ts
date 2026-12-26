@@ -7,6 +7,7 @@
  * and add a term here before using a new one.
  *
  *   wish list            心愿单
+ *   artist (of a card)   画师
  *   binder               卡册
  *   lists (the two)      清单            "these lists" 这份清单
  *   card                 卡牌 in titles and buttons; 卡 in sentences and counts (3 张卡)

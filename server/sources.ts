@@ -38,6 +38,8 @@ export interface SourceCard {
   setName: string;
   number: string;
   rarity: string;
+  /** Who drew it, as printed on the card; empty when the card database doesn't say. */
+  artist: string;
   image: string;
   variants: VariantPrice[];
   updated: string | null;
@@ -54,6 +56,7 @@ interface DexCard {
   name: string;
   localId: string;
   rarity?: string;
+  illustrator?: string;
   image?: string;
   set: { id: string; name: string; cardCount?: { official?: number } };
   pricing?: { tcgplayer?: Record<string, unknown> | null } | null;
@@ -174,6 +177,7 @@ export async function fetchCard(id: string): Promise<SourceCard> {
     setName: c.set.name,
     number: c.localId,
     rarity: c.rarity ?? '',
+    artist: artistName(c.illustrator ?? ''),
     image: c.image ?? (variants[0]?.productId != null ? shopPicture(variants[0].productId) : ''),
     variants,
     updated: typeof tp.updated === 'string' ? tp.updated : null,
@@ -330,21 +334,78 @@ export function englishNames(typed: string, own: ReadonlyMap<string, string> = N
   return found.slice(0, 6).map((n) => name.replace(zh, ` ${n[0]} `).replace(/\s+/g, ' ').trim());
 }
 
-/** Search by name; a number in the query narrows to that card number ("umbreon 215"). Newest sets first. `own` is the searcher's own nicknames. */
-export async function search(query: string, fancyOnly = false, own: ReadonlyMap<string, string> = NONE): Promise<Hit[]> {
+/** A name as printed, tidied: the card database has a few in all lower case ("miki kudo"). */
+export function artistName(raw: string): string {
+  const name = raw.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!name || /^n\/a$/i.test(name)) return '';
+  return /[A-Z]/.test(name) ? name : name.replace(/(^|[\s.-])([a-z])/g, (_m, gap: string, letter: string) => gap + letter.toUpperCase());
+}
+
+let artistList: { at: number; names: string[] } | null = null;
+/** Everyone who has drawn a card, each once. Read once and kept for half a day. */
+async function allArtists(): Promise<string[]> {
+  if (artistList && Date.now() - artistList.at < 12 * 3600_000) return artistList.names;
+  const raw = await getJson<string[]>(`${API}/illustrators`);
+  const byKey = new Map<string, string>();
+  for (const r of raw) {
+    // The few entries that are two credits run together, or carry stray quotes, are the database's own slips.
+    if (typeof r !== 'string' || /["/]|&|\d{3}/.test(r)) continue;
+    const name = artistName(r);
+    if (name.length >= 2 && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+  }
+  artistList = { at: Date.now(), names: [...byKey.values()].sort((a, b) => a.localeCompare(b)) };
+  return artistList.names;
+}
+
+/** Artists whose name holds what was typed: those starting with it (or with a word starting with it) first. Six at most. */
+export async function artistsCalled(typed: string): Promise<string[]> {
+  const want = typed.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (want.length < 2 || CJK.test(want)) return [];
+  const rank = (n: string) => {
+    const l = n.toLowerCase();
+    return l.startsWith(want) ? 0 : l.split(/[\s.-]+/).some((w) => w.startsWith(want)) ? 1 : l.includes(want) ? 2 : 3;
+  };
+  return (await allArtists())
+    .map((n) => [rank(n), n] as const)
+    .filter(([r]) => r < 3)
+    .sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))
+    .slice(0, 6)
+    .map(([, n]) => n);
+}
+
+/** What a search is kept inside: one expansion, one artist's cards, or both. */
+export interface Within {
+  set?: string;
+  artist?: string;
+}
+/** How many cards one answer holds: more when looking through an expansion or an artist's work than for a bare name. */
+export const MOST_HITS = 150;
+export const MOST_WITHIN = 400;
+
+/**
+ * Search by name; a number in the query narrows to that card number ("umbreon 215"). Newest sets first.
+ * `own` is the searcher's own nicknames. `within` keeps the search inside an expansion or an artist's
+ * cards; there, a number alone or nothing typed at all is a fair search too.
+ */
+export async function search(query: string, fancyOnly = false, own: ReadonlyMap<string, string> = NONE, within: Within = {}): Promise<Hit[]> {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const numbers = words.filter((w) => /^\d+$/.test(w)).map((w) => String(Number(w)));
   const typed = words.filter((w) => !/^\d+$/.test(w)).join(' ');
   const names = englishNames(typed, own).filter((n) => n.length >= 2);
-  if (names.length === 0) return [];
-  const [index, ...lists] = await Promise.all([allSeries(), ...names.map((n) => getJson<Brief[]>(`${API}/cards?name=${encodeURIComponent(n)}${fancyPart(fancyOnly)}`))]);
+  const narrowed = !!(within.set || within.artist);
+  // Something typed that names nothing (one letter, a Chinese word that is no Pokémon) finds nothing, inside a filter too.
+  if (names.length === 0 && (!narrowed || typed.length > 0)) return [];
+  const inside = (within.set ? `&set.id=${encodeURIComponent(`eq:${within.set}`)}` : '') + (within.artist ? `&illustrator=${encodeURIComponent(within.artist)}` : '') + fancyPart(fancyOnly);
+  const asks = names.length > 0 ? names.map((n) => `${API}/cards?name=${encodeURIComponent(n)}${inside}`) : [`${API}/cards?${inside.slice(1)}`];
+  const [index, ...lists] = await Promise.all([allSeries(), ...asks.map((url) => getJson<Brief[]>(url))]);
   const seen = new Set<string>();
+  const numberOf = (c: Brief) => Number(c.localId.replace(/\D/g, '') || NaN);
   const hits = lists
     .flat()
-    .filter((c) => index.names.has(setOf(c.id)) && !seen.has(c.id) && seen.add(c.id))
-    .filter((c) => numbers.length === 0 || numbers.includes(String(Number(c.localId.replace(/\D/g, '') || NaN))))
-    .sort((a, b) => (index.order.get(setOf(b.id)) ?? -1) - (index.order.get(setOf(a.id)) ?? -1))
-    .slice(0, 150)
+    .filter((c) => index.names.has(setOf(c.id)) && (!within.set || setOf(c.id) === within.set) && !seen.has(c.id) && seen.add(c.id))
+    .filter((c) => numbers.length === 0 || numbers.includes(String(numberOf(c))))
+    .sort((a, b) => (index.order.get(setOf(b.id)) ?? -1) - (index.order.get(setOf(a.id)) ?? -1) || (narrowed ? (numberOf(a) || 0) - (numberOf(b) || 0) || a.localId.localeCompare(b.localId) : 0))
+    .slice(0, narrowed ? MOST_WITHIN : MOST_HITS)
     .map((c) => ({ id: c.id, name: c.name, number: c.localId, setName: index.names.get(setOf(c.id)) ?? setOf(c.id), image: c.image ?? null }));
   return withPictures(hits);
 }
