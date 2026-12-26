@@ -4901,3 +4901,38 @@ details[open] > summary .when-shut {
 .artist-link:hover {
   text-decoration-color: currentColor;
 }
+
+/* Guided condition check (scanner 0.5): what a picture needs, ticked off under the camera. Plain words in a
+   row, no boxes; a tick and the good colour where a thing is right. */
+.cond-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+.cond-checks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: color 0.15s;
+}
+.cond-checks li i {
+  width: 6px;
+  height: 6px;
+  margin: 0 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+.cond-checks li.ok {
+  color: var(--good);
+}
+.cond-checks .cond-count {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}

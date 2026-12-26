@@ -18,6 +18,7 @@ export const scan = {
     'show-card': 'Put the whole card in view',
     'move-closer': 'A little closer',
     'too-close': 'Too close: show all four corners',
+    tilted: 'Hold the phone flat above it',
     'hold-still': 'Hold still',
     'too-blurry': 'Blurry: move back a little',
     'too-dark': 'More light',
@@ -39,7 +40,12 @@ export const scan = {
   measuring: 'Measuring',
   restingHint: 'Take the picture from straight above. It is measured here when you come back.',
   missed: 'No card found in that picture. Lay it flat on a dark plain surface and take it from straight above, with the whole card in view.',
-  advice: (side: 'front' | 'back') => `Out of its sleeve, on a dark plain surface. A picture from straight above measures best; no need to get close. ${side === 'back' ? 'The back shows centring and edge wear.' : 'The front shows centring only.'}`,
+  advice: (side: 'front' | 'back', pictures: number) => `Lay the card on a table, out of its sleeve, on a dark plain surface. Hold the phone flat above it and keep still: it takes ${pictures} pictures by itself once all five above are ticked. ${side === 'back' ? 'The back shows centring and edge wear.' : 'The front shows centring only.'}`,
+  /** What a picture needs, ticked off under the camera as each comes right. */
+  checksLabel: 'What the picture needs',
+  checks: { whole: 'Whole card', flat: 'Flat above', still: 'Still', sharp: 'Sharp', light: 'Good light' },
+  /** Over the camera and beside the ticks while the pictures are being taken. */
+  pictureOf: (n: number, of: number) => `Picture ${n} of ${of}`,
   checkAnother: 'Check another live',
   backToLive: 'Back to the live camera',
   isItThis: 'Is it this one?',
@@ -50,7 +56,8 @@ export const scan = {
   scanned: (n: number) => `Scanned ${n} ${n === 1 ? 'card' : 'cards'}`,
   privacy: 'Nothing is sent anywhere: the card is recognised on this device. New and experimental, so check what it finds.',
   /** The small line over a result: which side, and what it was measured from. */
-  from: (side: 'front' | 'back', photo: boolean) => `${side === 'back' ? 'Back' : 'Front'} · from ${photo ? 'your picture' : 'the live camera'}`,
+  from: (side: 'front' | 'back', how: 'live' | 'still' | 'photo', pictures: number) =>
+    `${side === 'back' ? 'Back' : 'Front'} · from ${how === 'photo' ? 'your picture' : how === 'still' ? 'a full-size photo it took' : pictures > 1 ? `${pictures} live pictures` : 'the live camera'}`,
   wellCentred: 'Well centred',
   edgesClean: 'Edges look clean',
   leftRight: 'Left / right',

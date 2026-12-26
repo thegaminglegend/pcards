@@ -12,7 +12,7 @@ import { Loader } from './Loading.tsx';
 import { TallyBar } from './Tally.tsx';
 
 /** A photo as plain pixels, its longer side 2,000 at most: plenty for a card and quick to measure. */
-async function pixels(file: File) {
+async function pixels(file: Blob) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
   const c = document.createElement('canvas');
@@ -28,6 +28,21 @@ async function pixels(file: File) {
 function measure(pic: ImageData, side: 'front' | 'back'): ConditionReport | null {
   const kept = checkCondition(pic, { side });
   return kept && { ...kept, picture: new ImageData(new Uint8ClampedArray(kept.flat.data), kept.flat.width, kept.flat.height), card: null };
+}
+
+/** How many pictures a live condition check takes of the card before it gives its figures (the middle ones). */
+const PICTURES = 5;
+const TRUST = { good: 0, fair: 1, rough: 2 } as const;
+/**
+ * Whether a full-size photo's reading should replace the live pictures': it must give figures, be trusted at
+ * least as far, and read every direction they read.
+ */
+function better(photo: ConditionReport, live: ConditionReport) {
+  const p = photo.centering, l = live.centering;
+  if (!p.measurable) return false;
+  if (!l.measurable) return true;
+  if ((l.leftRight !== null && p.leftRight === null) || (l.topBottom !== null && p.topBottom === null)) return false;
+  return TRUST[p.trust] <= TRUST[l.trust];
 }
 
 /**
@@ -54,9 +69,13 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
   const [shot, setShot] = useState<ConditionReport | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [missed, setMissed] = useState(false);
+  // Where a live check's result came from: the live pictures, a full-size photo the page took by itself, or "Take a picture".
+  const [how, setHow] = useState<'live' | 'still' | 'photo'>('live');
+  // After the live pictures, one full-size photo is tried where the browser can take it (several times the detail).
+  const [sharpening, setSharpening] = useState(false);
   const asleep = useRef(false);
   const file = useRef<HTMLInputElement>(null);
-  const report = shot ?? scan.condition;
+  const report = shot ?? (sharpening ? null : scan.condition);
   const wake = async () => {
     if (!asleep.current) return;
     asleep.current = false;
@@ -69,13 +88,16 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
     setBefore(keep && keep.side === which ? keep : null);
     setShot(null);
     setMissed(false);
+    setSharpening(false);
+    setHow('live');
     await wake();
-    scan.checkCondition(which);
+    scan.checkCondition(which, null, PICTURES);
   };
   const cards = async () => {
     setBefore(null);
     setShot(null);
     setMissed(false);
+    setSharpening(false);
     await wake();
     scan.scanCards();
   };
@@ -98,6 +120,7 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
       const made = measure(pic, side);
       if (made) {
         if (report?.side === side) setBefore(report);
+        setHow('photo');
         setShot(made);
       } else {
         setShot(null);
@@ -119,6 +142,31 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
     return () => input.removeEventListener('cancel', cancelled);
   });
 
+  // The live pictures are in: try one full-size photo of the same card, and keep whichever reads better.
+  const live = scan.condition;
+  const { takePhoto } = scan;
+  useEffect(() => {
+    if (!live) return;
+    let gone = false;
+    setSharpening(true);
+    void (async () => {
+      try {
+        const still = await takePhoto();
+        if (!still || gone) return;
+        const made = measure(await pixels(still), live.side);
+        if (!gone && made && better(made, live)) {
+          setHow('still');
+          setShot(made);
+        }
+      } catch {
+        // No photo, or one that could not be read: the live pictures stand.
+      } finally {
+        if (!gone) setSharpening(false);
+      }
+    })();
+    return () => void (gone = true);
+  }, [live, takePhoto]);
+
   useEffect(() => {
     void start();
     return () => stop();
@@ -128,7 +176,7 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
   // The guide frame and the card's outline, drawn over the picture.
   useEffect(() => {
     if (canvas.current && videoRef.current && guide) drawOverlay(canvas.current, videoRef.current, guide, checking ? (report ? null : (scan.conditionUpdate as unknown as ScanUpdate | null)) : status === 'scanning' ? update : null);
-  }, [update, guide, status, videoRef, checking, scan.conditionUpdate, scan.condition]);
+  }, [update, guide, status, videoRef, checking, scan.conditionUpdate, scan.condition, report]);
 
   // A named card joins the list; the same card still in view isn't added twice.
   useEffect(() => {
@@ -200,7 +248,13 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
           )}
           {!checking && status === 'scanning' && update && <p className="live-hint">{t.scan.hints[update.hint]}</p>}
           {!checking && status === 'found' && result?.kind === 'match' && <p className="live-hint live-hint--got">{t.scan.hints.done}</p>}
-          {checking && !report && <p className="live-hint">{t.scan.conditionHints[scan.conditionUpdate?.hint ?? 'show-card']}</p>}
+          {checking && !report && !sharpening && (
+            <p className="live-hint">
+              {scan.conditionUpdate?.hint === 'measuring' && scan.conditionUpdate.of > 1
+                ? t.scan.pictureOf(Math.min(scan.conditionUpdate.shot + 1, scan.conditionUpdate.of), scan.conditionUpdate.of)
+                : t.scan.conditionHints[scan.conditionUpdate?.hint ?? 'show-card']}
+            </p>
+          )}
         </div>
         {(scan.error || error) && (
           <p className="note note--bad" role="alert">
@@ -223,20 +277,23 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
               </button>
               <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (void taken(e.target.files?.[0]), (e.target.value = ''))} />
             </div>
-            {measuring ? (
+            {measuring || sharpening ? (
               <Loader label={t.scan.measuring} />
             ) : resting && !shot && !missed ? (
               <p className="hint">{t.scan.restingHint}</p>
             ) : report ? (
-              <Condition report={report} before={before} fromPhoto={!!shot} />
+              <Condition report={report} before={before} how={shot ? how : 'live'} />
             ) : missed ? (
               <p className="note note--bad" role="alert">
                 {t.scan.missed}
               </p>
             ) : (
-              <p className="hint">{t.scan.advice(side)}</p>
+              <>
+                <Checks checks={scan.conditionUpdate?.checks} shot={scan.conditionUpdate?.shot ?? 0} of={PICTURES} />
+                <p className="hint">{t.scan.advice(side, PICTURES)}</p>
+              </>
             )}
-            {(report || missed || resting) && !measuring && (
+            {(report || missed || resting) && !measuring && !sharpening && (
               <button className="btn" onClick={() => void check(side, report)}>
                 {report && !(resting && !shot) ? t.scan.checkAnother : t.scan.backToLive}
               </button>
@@ -271,11 +328,30 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
 }
 
 /**
+ * What a picture needs before it is taken, ticked off as the person lines the phone up over the card on the
+ * table: a tick where it is right, a plain dot where it is not yet (or cannot be told yet).
+ */
+function Checks({ checks, shot, of }: { checks: NonNullable<ReturnType<typeof useCardScanner>['conditionUpdate']>['checks']; shot: number; of: number }) {
+  const all = ['whole', 'flat', 'still', 'sharp', 'light'] as const;
+  return (
+    <ul className="cond-checks" aria-label={t.scan.checksLabel}>
+      {all.map((k) => (
+        <li key={k} className={checks?.[k] ? 'ok' : ''}>
+          {checks?.[k] ? <Icon name="check" /> : <i aria-hidden />}
+          {t.scan.checks[k]}
+        </li>
+      ))}
+      {shot > 0 && <li className="cond-count">{t.scan.pictureOf(Math.min(shot + 1, of), of)}</li>}
+    </ul>
+  );
+}
+
+/**
  * One condition check: the straightened card with the border lines found on it, one line of verdict
  * and the centring as collectors write it. The rest is behind "More". These are our own rough
  * figures from one camera picture, not a grading company's.
  */
-function Condition({ report, before, fromPhoto }: { report: ConditionReport; before: ConditionReport | null; fromPhoto: boolean }) {
+function Condition({ report, before, how }: { report: ConditionReport; before: ConditionReport | null; how: 'live' | 'still' | 'photo' }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current) drawCondition(canvas.current, report);
@@ -290,7 +366,7 @@ function Condition({ report, before, fromPhoto }: { report: ConditionReport; bef
     <div className="cond-result">
       <canvas ref={canvas} className="cond-pic" aria-hidden />
       <div className="cond-words">
-        <small className="cond-how">{t.scan.from(report.side, fromPhoto)}</small>
+        <small className="cond-how">{t.scan.from(report.side, how, report.shots?.taken ?? 1)}</small>
         <strong>{headline}</strong>
         {words ? (
           <dl className="cond-ratios">
