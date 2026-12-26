@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+*.log
+.worktrees/
+cloudflared/
+.deployed
+.deploy.lock
+shots/

@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+.git
+.worktrees
+*.log
+.github
+.deployed
+.deploy.lock
+cloudflared

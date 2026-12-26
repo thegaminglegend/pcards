@@ -1,0 +1,54 @@
+# The Raspberry Pi: the site and its Cloudflare tunnel. deploy/pi-deploy.sh builds the image
+# (card-wishlist:current) and runs this file; by hand: docker compose -f deploy/compose.pi.yml up -d
+# ../data holds the lists, the password file and site.env. ../cloudflared holds the tunnel's
+# credentials (<tunnel id>.json) and config.yml, whose service is http://site:15190.
+# Only one machine may run the tunnel at a time.
+# Both containers are boxed in (23 Dec 2026 security audit):
+# read-only, no capabilities, limited processes, CPU and memory.
+name: card-wishlist
+services:
+  site:
+    image: card-wishlist:current
+    container_name: cards-site
+    restart: unless-stopped
+    user: "1000:1000" # the Pi's own user, so ./data stays his
+    read_only: true # nothing in the image can be changed; only what is mounted below is writable
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    cpus: 2
+    mem_limit: 1g # only in force once memory limits are switched on for the Pi
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    tmpfs:
+      - /tmp:size=512m,mode=1777 # the unpacked price files and tsx's cache
+    environment:
+      HOME: /tmp # npm (for `npm run set-password`) keeps its logs under HOME
+    ports:
+      - "127.0.0.1:15190:15190" # for the deploy script's health check only
+    volumes:
+      - ../data:/data
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2 # pinned; raise it on purpose now and then
+    container_name: cards-cloudflared
+    restart: unless-stopped
+    user: "1000:1000" # so the credentials file can stay readable by him alone
+    read_only: true # nothing in the image can be changed; only what is mounted below is writable
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    cpus: 1
+    mem_limit: 256m # only in force once memory limits are switched on for the Pi
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ../cloudflared:/etc/cloudflared:ro
+    depends_on:
+      - site

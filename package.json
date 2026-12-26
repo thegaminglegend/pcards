@@ -1,0 +1,43 @@
+{
+  "name": "card-wishlist",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch --clear-screen=false server/index.ts",
+    "dev:web": "vite --port 15177 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "set-password": "NODE_OPTIONS=--disable-warning=ExperimentalWarning tsx server/set-password.ts",
+    "set-github": "NODE_OPTIONS=--disable-warning=ExperimentalWarning tsx server/set-github.ts",
+    "set-google": "NODE_OPTIONS=--disable-warning=ExperimentalWarning tsx server/set-google.ts",
+    "build:ocr": "mkdir -p data/bin && swiftc -O -o data/bin/ocr tools/ocr.swift",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@radix-ui/react-select": "^2.5.1",
+    "7zip-bin": "^5.2.0",
+    "card-scanner": "file:vendor/card-scanner-0.4.1.tgz",
+    "fastify": "^5.12.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "puppeteer-core": "^26.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

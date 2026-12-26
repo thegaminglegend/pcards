@@ -1,0 +1,33 @@
+name: Request access to the hosted site
+description: Ask for an invite to the copy the maintainer runs. It is small and free, and invites go mostly to people he knows.
+title: "Access request"
+labels: ["access"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The hosted site runs on a small computer at home, so the number of people is kept low and not every request can be said yes to. You can always run your own copy instead: see "Run your own" in the README.
+
+        This issue is public. Don't put anything private in it. The invite goes to the GitHub account that opens this issue.
+  - type: textarea
+    id: who
+    attributes:
+      label: How do we know each other?
+      description: A sentence is enough (a convention, a friend's name, a community).
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for?
+    validations:
+      required: false
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Before you ask
+      options:
+        - label: I am 13 or older.
+          required: true
+        - label: I have read PRIVACY.md and TERMS.md.
+          required: true

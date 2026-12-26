@@ -1,0 +1,26 @@
+name: Suggest a nickname
+description: A name collectors use for a Pokémon that search should understand, in English or Chinese.
+title: "Nickname: "
+labels: ["nickname"]
+body:
+  - type: input
+    id: nick
+    attributes:
+      label: The nickname
+      placeholder: 创世神
+    validations:
+      required: true
+  - type: input
+    id: pokemon
+    attributes:
+      label: Which Pokémon it means (English name)
+      placeholder: Arceus
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where is it used?
+      description: A community, a region, or a link. This helps decide whether to add it for everyone.
+    validations:
+      required: false

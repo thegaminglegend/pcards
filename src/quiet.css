@@ -1,0 +1,4814 @@
+/* ───────────────────────────────────────────────────────────────────────────────────────────────
+   The quiet layer (22 Dec 2026), loaded after styles.css and overriding it.
+
+   Astra's design review scored the first interface 6.2: every control had a gradient, a highlight,
+   a shadow and a pill shape, and data sat in boxes inside boxes. The rules it asked for, kept here:
+
+   Three kinds of surface only.
+     canvas   the page, flat.
+     content  panels, fields and ordinary buttons: flat fills and hairlines, no shadow, no bevel.
+     glass    what truly floats (the top bar, the phone dock, menus, dialogs): translucent, blurred,
+              one hairline, one soft shadow.
+   One radius per job: 10 controls, 8 a selected segment inside an 11 track, 16 groups, 20 bars,
+   22 dialogs; only filter pills are fully round.
+   Gold is scarce: the one primary action per screen, and the collector's marks (hearts, pulled).
+   Data is typography: one dominant figure per screen, a small label above it, aligned numbers.
+   ─────────────────────────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --bg: #0d1016;
+  --panel: #171b23;
+  --panel-2: #1d222c;
+  --edge: #262b36;
+  --edge-2: #363d4b;
+  --text: #f0f2f5;
+  --muted: #a0a8b6;
+  --accent: #f6c453;
+  --on-accent: #261b08;
+  --field: #222732;
+  --field-hover: #2a303c;
+  --thumb: #3a4150;
+  --thumb-shadow: none;
+  --glass-bg: rgba(23, 27, 35, 0.76);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --dialog-bg: rgba(23, 27, 35, 0.94);
+  --float: 0 14px 36px -14px rgba(0, 0, 0, 0.6);
+  --focus: rgba(240, 242, 245, 0.42);
+  --hi: transparent;
+  --press: none;
+  --glow: transparent;
+}
+:root[data-theme='light'] {
+  --bg: #f7f6f3;
+  --panel: #ffffff;
+  --panel-2: #f1f0ed;
+  --edge: #e6e4df;
+  --edge-2: #d3d0c9;
+  --text: #191a1d;
+  --muted: #666a73;
+  --accent: #f5bc42;
+  --field: #eeedea;
+  --field-hover: #e6e4e0;
+  --thumb: #ffffff;
+  --thumb-shadow: 0 1px 2px rgba(25, 26, 29, 0.1);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(25, 26, 29, 0.07);
+  --dialog-bg: rgba(255, 255, 255, 0.95);
+  --float: 0 14px 34px -16px rgba(25, 26, 29, 0.28);
+  --focus: rgba(25, 26, 29, 0.34);
+}
+
+/* ── Canvas ───────────────────────────────────────────────────────────────────────────────────── */
+body,
+.sheet {
+  background: var(--bg);
+}
+#root {
+  padding-bottom: 56px;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── Type ─────────────────────────────────────────────────────────────────────────────────────── */
+.eyebrow {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.figure,
+.now b,
+.binder-sum .now b {
+  font-size: 40px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.figure.is-down {
+  color: var(--bad);
+}
+.figure.is-up {
+  color: var(--good);
+}
+.now span,
+.top-sum,
+.hint,
+.note {
+  font-size: 13.5px;
+}
+.detail-info h1 {
+  font-size: 26px;
+  font-weight: 650;
+}
+.tile-name,
+.row-name,
+.hit-name {
+  font-weight: 600;
+}
+.tile-price b,
+.row-price b {
+  font-weight: 600;
+}
+.chg {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.chg i {
+  font-size: 13px;
+  margin-right: 6px;
+}
+
+/* ── Glass: only what floats ──────────────────────────────────────────────────────────────────── */
+.glass,
+.to-top,
+.step,
+.pick-list,
+.dialog {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: saturate(135%) blur(24px);
+  backdrop-filter: saturate(135%) blur(24px);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--float);
+}
+.dialog,
+.pick-list {
+  background: var(--dialog-bg);
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────────────────────────── */
+.btn,
+a.btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.1s ease;
+}
+.btn:hover {
+  background: var(--field-hover);
+  border-color: transparent;
+  filter: none;
+}
+.btn:active {
+  transform: none;
+  filter: brightness(0.95);
+}
+.btn--primary,
+a.btn--primary,
+.btn--primary:hover {
+  background: var(--accent);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.btn--primary:hover {
+  filter: brightness(1.04);
+}
+.btn--icon,
+.btn--round {
+  width: 40px;
+  padding: 0;
+  flex: none;
+  border-radius: 10px;
+}
+.btn--icon,
+.btn--quiet,
+.btn--link,
+a.btn--link {
+  background: transparent;
+}
+.btn--icon:hover,
+.btn--quiet:hover,
+.btn--link:hover {
+  background: var(--field);
+}
+.btn--quiet,
+.btn--link,
+a.btn--link {
+  color: var(--muted);
+}
+.btn--link:hover {
+  color: var(--text);
+}
+.btn--warn,
+.btn--danger {
+  color: var(--bad);
+}
+.btn--danger {
+  background: color-mix(in srgb, var(--bad) 14%, var(--field));
+  border-color: transparent;
+}
+.btn--good {
+  background: var(--field);
+  border-color: transparent;
+  color: var(--text);
+}
+.scan-btn {
+  gap: 7px;
+}
+
+/* ── Fields ───────────────────────────────────────────────────────────────────────────────────── */
+.field input,
+.field textarea,
+.nick-add input,
+.dbinder-title,
+input[type='search'] {
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  box-shadow: none;
+  font-size: 14px;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.field {
+  gap: 7px;
+}
+.field > span {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.field > small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.form {
+  gap: 20px;
+}
+/* The search field (SearchBox.tsx): a magnifying glass and the box, as one flat control. */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--muted);
+}
+.search:focus-within {
+  outline: 2px solid var(--focus);
+}
+.search input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  outline: none;
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.tools-right .search {
+  flex: 1;
+  max-width: 260px;
+}
+.sheet-bar .search {
+  flex: 1;
+}
+
+/* ── Segmented controls, pills, dropdown ──────────────────────────────────────────────────────── */
+.seg {
+  padding: 3px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--field);
+  box-shadow: none;
+}
+.seg button,
+.form .seg button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 1;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+}
+.seg button.on,
+.form .seg button.on {
+  background: var(--thumb);
+  box-shadow: var(--thumb-shadow);
+  color: var(--text);
+}
+.seg button:active {
+  transform: none;
+}
+.seg--wide,
+.dialog .seg {
+  display: flex;
+  width: 100%;
+}
+.seg--wide button,
+.dialog .seg button {
+  flex: 1;
+}
+/* Priority: hearts drawn in gold when chosen, quiet otherwise. */
+.seg--hearts button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 58px;
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.seg--hearts button.on {
+  color: var(--accent);
+}
+.chart .seg button {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+/* A finger needs more than a mouse does. */
+@media (pointer: coarse) {
+  .chart .seg button {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+}
+.pill {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--edge-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pill:active {
+  transform: none;
+}
+.pill.on {
+  background: var(--text);
+  border-color: var(--text);
+  box-shadow: none;
+  color: var(--bg);
+  font-weight: 500;
+}
+.pill span {
+  opacity: 0.6;
+}
+/* More filters than fit: they scroll, fading out at the edge. */
+.filters {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  padding-right: 20px;
+}
+.pick {
+  min-height: 40px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pick:hover,
+.pick[data-state='open'] {
+  background: var(--field);
+  border-color: transparent;
+  box-shadow: none;
+}
+.pick:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--focus);
+}
+.field .pick {
+  background: var(--field);
+}
+.pick-list {
+  padding: 5px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.pick-item {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+.pick-item[data-highlighted] {
+  background: var(--field);
+}
+.pick-item[data-state='checked'] {
+  font-weight: 500;
+}
+.pick-tick {
+  color: var(--text);
+}
+
+/* ── The top bar and the phone's dock ─────────────────────────────────────────────────────────── */
+.top.glass {
+  min-height: 56px;
+  margin: 8px 0 12px;
+  padding: 8px;
+  border-radius: 20px;
+}
+.top .tabs {
+  gap: 2px;
+}
+.top .tabs button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.top .tabs button.on {
+  background: var(--field);
+  box-shadow: none;
+}
+.top .tabs button span {
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.6;
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dock {
+  display: none;
+}
+.to-top {
+  width: 44px;
+  height: 44px;
+}
+.sheet-bar {
+  align-items: center;
+  min-height: 56px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-bottom: 8px;
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--edge);
+  box-shadow: none;
+}
+.sheet-bar .where {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.sheet-bar .where:not(.where--count) {
+  margin-left: auto;
+}
+
+@media (max-width: 699px) {
+  #root {
+    padding-bottom: calc(138px + env(safe-area-inset-bottom));
+  }
+  .btn,
+  a.btn {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .search {
+    height: 44px;
+  }
+  .search input[type='search'],
+  .field input,
+  .field textarea {
+    font-size: 16px;
+  }
+  .seg button,
+  .form .seg button {
+    min-height: 38px;
+  }
+  .top.glass {
+    min-height: 54px;
+    padding: 6px;
+    gap: 6px;
+  }
+  .top .tabs button {
+    min-height: 42px;
+    padding: 0 8px;
+  }
+  .top .btn--icon {
+    width: 42px;
+    min-height: 42px;
+  }
+  /* Scan and Add live in the dock on a phone. */
+  .top-actions > .scan-btn,
+  .top-actions > .btn--primary {
+    display: none;
+  }
+  .dock {
+    display: flex;
+    /* Clear of the phone's home bar: Android's browsers report no safe area for it, so there's a floor. */
+    bottom: max(env(safe-area-inset-bottom) + 14px, 48px);
+  }
+  .dock-bar {
+    gap: 6px;
+    height: 56px;
+    padding: 6px;
+    border-radius: 20px;
+  }
+  .dock-bar .btn {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+  .dock-bar .scan-btn {
+    background: transparent;
+  }
+  body.is-arranging .dock-bar {
+    display: none;
+  }
+  /* One tight block above the cards: filters and the layout switch, then search and sort. */
+  .top-sum {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-bottom: 4px;
+  }
+  .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 4px 0 8px;
+  }
+  .tools-right {
+    display: contents;
+  }
+  .tools .filters {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    align-self: center;
+  }
+  .tools .seg {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .tools .seg:first-child {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  .tools .search {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: none;
+  }
+  .tools .pick {
+    grid-column: 2;
+    grid-row: 2;
+    background: var(--field);
+    min-height: 44px;
+  }
+  .tools .seg button {
+    min-height: 30px;
+    padding: 0 10px;
+  }
+  .pill {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+  .figure,
+  .now b,
+  .binder-sum .now b {
+    font-size: 34px;
+  }
+  /* A card's page keeps a one-row bar: the TCGplayer link is its icon alone. */
+  .sheet-bar {
+    flex-wrap: nowrap;
+  }
+  .sheet-bar .btn--link span {
+    display: none;
+  }
+  .sheet-bar .btn--link {
+    width: 44px;
+    padding: 0;
+  }
+}
+
+/* ── Content: panels, lists, tiles ────────────────────────────────────────────────────────────── */
+.panel {
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: none;
+}
+.dialog {
+  border-radius: 22px;
+}
+.veil {
+  background: rgba(8, 10, 14, 0.5);
+}
+/* The list view: one grouped surface with hairlines, built for scanning. */
+.list {
+  gap: 0;
+  margin-top: 8px;
+  padding-top: 0;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.list li + li {
+  border-top: 1px solid var(--edge);
+}
+.row {
+  min-height: 72px;
+  padding: 10px 18px 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .row:hover,
+  .set:hover {
+    transform: none;
+    box-shadow: none;
+  }
+  .row:hover {
+    background: var(--field);
+  }
+}
+.row:active,
+.set:active {
+  transform: none;
+}
+.row .spark {
+  margin: 0 18px;
+}
+.row-price {
+  min-width: 92px;
+}
+/* Expansion tiles: quiet, and the same shape whether or not there's a logo. */
+.sets {
+  gap: 10px;
+}
+.set {
+  grid-template-rows: 56px auto auto;
+  gap: 8px;
+  padding: 14px 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: none;
+}
+.set:hover {
+  border-color: var(--edge-2);
+}
+.set-logo {
+  height: 56px;
+}
+.set-logo img {
+  max-height: 52px;
+}
+.set-logo--none {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.set-name {
+  font-size: 12.5px;
+}
+.set-basis {
+  font-size: 12px;
+}
+.series h2 {
+  margin: 30px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.series:first-of-type h2 {
+  margin-top: 6px;
+}
+.more h2,
+.scan h2,
+.pack-after h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Found cards: the picture stays bright; the two actions sit on one line at the bottom. */
+.hits {
+  gap: 22px 14px;
+}
+.hit {
+  display: flex;
+  flex-direction: column;
+}
+.hit--on img {
+  opacity: 1;
+}
+.hit-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.hit-set {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.hit-buttons {
+  margin-top: auto;
+  gap: 6px;
+}
+.chip {
+  min-height: 34px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  box-shadow: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  gap: 5px;
+}
+.chip:hover {
+  background: var(--field-hover);
+}
+.chip:active {
+  transform: none;
+}
+.chip--on,
+.chip--on:hover {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--good) 50%, transparent);
+  color: var(--good);
+}
+.chip--ask,
+.chip--ask:hover {
+  background: transparent;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+@media (max-width: 699px) {
+  .chip {
+    min-height: 44px;
+  }
+}
+
+/* ── Data: the binder at a glance ─────────────────────────────────────────────────────────────── */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: end;
+  padding: 10px 4px 24px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.overview > div {
+  display: grid;
+  gap: 6px;
+  align-content: end;
+  min-width: 0;
+}
+.overview-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.overview-moves .chg + span {
+  margin-right: 10px;
+}
+.overview-chart .spark {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+.overview-split {
+  gap: 8px !important;
+}
+.split-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 14px;
+}
+.split-row .dot {
+  margin: 0;
+  align-self: center;
+}
+.split-row small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.split-row b {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.split-bar {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  margin-top: 4px;
+}
+.split-bar i {
+  min-width: 5px;
+  border-radius: 99px;
+}
+.split--pulled {
+  background: var(--accent);
+}
+.overview-line {
+  padding: 2px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.overview-line b {
+  margin: 0 6px 0 4px;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 899px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    gap: 18px 16px;
+    padding-bottom: 18px;
+  }
+  .overview-split {
+    grid-column: 1 / -1;
+  }
+  .overview-chart .eyebrow {
+    display: none;
+  }
+  /* On a phone each part's count goes under its name, and the amount keeps the right edge. */
+  .split-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding: 4px 0;
+  }
+  .split-row small {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .split-row b {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+/* The gold star on a pulled card: a small flat mark. */
+.star,
+.pocket-star {
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Data: a card's price ─────────────────────────────────────────────────────────────────────── */
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+}
+.story {
+  color: var(--muted);
+  font-size: 14px;
+}
+.callout {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.chart-read {
+  font-size: 13.5px;
+}
+.range-stats {
+  display: flex;
+  gap: 32px;
+  margin: 2px 0 0;
+}
+.range-stats dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.range-stats dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.range-stats dd span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.detail-set {
+  font-size: 14px;
+}
+
+/* ── Data: the pack bill ──────────────────────────────────────────────────────────────────────── */
+.bill {
+  display: grid;
+  gap: 6px;
+}
+.bill--small .figure {
+  font-size: 28px;
+}
+.bill-line,
+.bill-note {
+  color: var(--muted);
+  font-size: 14px;
+}
+.bill-note {
+  margin-top: 10px;
+}
+.bill-bar {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bad) 32%, var(--field));
+}
+.bill-bar i {
+  box-shadow: none;
+}
+.pack-tally,
+.odds {
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  margin-bottom: 14px;
+}
+.pack-tally .btn {
+  margin-top: 10px;
+  margin-left: -14px;
+}
+.odds summary {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.pack-after > .bill {
+  margin-bottom: 6px;
+}
+.pack-after h2 {
+  margin-top: 22px;
+}
+.pull-label b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ── The binder's pages ───────────────────────────────────────────────────────────────────────── */
+.dbinder > .dbinder-bar,
+.dbinder > .dbinder-name,
+.dbinder > .dbinder-title,
+.dbinder > .bpage {
+  max-width: min(760px, calc((100vh - 210px) * var(--ratio, 0.716)));
+}
+.dbinder > .bpage--12 {
+  --ratio: 0.955;
+  max-width: min(900px, calc((100vh - 210px) * 0.955));
+}
+.dbinder-at {
+  font-size: 14px;
+  font-weight: 500;
+}
+.dbinder-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+.tray {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.tray-head b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tray-head .search {
+  max-width: 200px;
+  height: 36px;
+}
+
+/* ── Settings ─────────────────────────────────────────────────────────────────────────────────── */
+.dialog {
+  padding: 22px;
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px -8px 2px 0;
+}
+.dialog-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.dialog > .field {
+  padding: 16px 0;
+}
+.dialog > .dialog-head + .field {
+  border-top: 0;
+}
+.nick-add {
+  grid-template-columns: 1fr 1fr auto;
+}
+.nicks li {
+  font-size: 14px;
+}
+
+/* ── The card's page: stepping buttons, and the password page ─────────────────────────────────── */
+.step {
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+}
+.door .btn {
+  justify-self: start;
+}
+
+/* The binder's overview already says how many cards and what they're worth. */
+.top-sum--spare {
+  display: none;
+}
+.overview-moves > span {
+  white-space: nowrap;
+  margin-right: 14px;
+}
+/* On a narrow phone a list row gives its room to the card's name; the small chart waits for the card's page. */
+@media (max-width: 480px) {
+  .row .spark {
+    display: none;
+  }
+}
+.form .seg--hearts button {
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.form .seg--hearts button.on {
+  color: var(--accent);
+}
+
+/* ═══ Round two of the review (7.8 → the bar is 8.5): phone composition, explicit data, finishing ═══ */
+
+/* The toolbar above a list. One grid, two arrangements. */
+.tools,
+.tools.tools--pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px auto auto;
+  grid-template-areas:
+    'sum sum sum sum'
+    'filters search pick view';
+  align-items: center;
+  gap: 8px 10px;
+  padding: 2px 0 10px;
+}
+.tools.tools--pages {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'sum view';
+}
+.tools .top-sum {
+  grid-area: sum;
+  padding: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tools .filters {
+  grid-area: filters;
+  min-width: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  padding-right: 12px;
+}
+.tools .search {
+  grid-area: search;
+  max-width: none;
+}
+.tools .pick {
+  grid-area: pick;
+  background: var(--field);
+}
+.tools .pick:hover {
+  background: var(--field-hover);
+}
+.tools .tools-view {
+  grid-area: view;
+  justify-self: end;
+}
+.top-sum--wrap {
+  white-space: normal !important;
+  overflow: visible !important;
+}
+@media (max-width: 699px) {
+  .tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'sum view'
+      'search pick'
+      'filters filters';
+    gap: 8px;
+    padding: 2px 0 8px;
+  }
+  .tools .filters,
+  .tools .search,
+  .tools .pick,
+  .tools .tools-view {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .tools .filters {
+    grid-area: filters;
+  }
+  .tools .search {
+    grid-area: search;
+  }
+  .tools .pick {
+    grid-area: pick;
+    width: 150px;
+    min-height: 44px;
+  }
+  .tools .tools-view {
+    grid-area: view;
+  }
+}
+
+/* The phone's dock: a slimmer shell that slides away while scrolling down. */
+.dock {
+  transition: transform 0.22s ease;
+}
+.dock.is-away {
+  transform: translateY(calc(100% + 40px));
+}
+@media (max-width: 699px) {
+  .dock-bar {
+    height: 52px;
+    padding: 4px;
+  }
+  .dock .to-top {
+    bottom: 4px;
+  }
+}
+
+/* Set and collector number: the number never gives way. */
+.ident {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.ident > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ident > span:last-child {
+  flex: none;
+  white-space: nowrap;
+}
+.tile-name {
+  font-size: 15px;
+}
+.tile-name span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+/* The list as a comparison table. */
+.table {
+  margin-top: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.table .list {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 170px 110px 100px 84px;
+  align-items: center;
+  gap: 0 18px;
+  width: 100%;
+  min-height: 72px;
+  padding: 9px 20px 9px 12px;
+}
+.row--head {
+  min-height: 38px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.row--head:hover {
+  background: none;
+}
+.row--head span:nth-child(n + 3),
+.row-range,
+.row-now,
+.row > .chg {
+  text-align: right;
+}
+.row--head span:nth-child(4) {
+  text-align: center;
+}
+.row-range {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.row-now {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.row .spark {
+  display: block;
+  margin: 0;
+  justify-self: center;
+}
+.row-main {
+  gap: 1px;
+}
+.row-name {
+  font-size: 15px;
+}
+.row-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+.row-badges:empty {
+  display: none;
+}
+.row-target {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+@media (max-width: 899px) {
+  .row {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding-right: 14px;
+  }
+  .row--head,
+  .row-range,
+  .row .spark {
+    display: none;
+  }
+  .row > img,
+  .row > .row-blank {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .row-main {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .row-now {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+    font-size: 17px;
+  }
+  .row > .chg {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: start;
+  }
+  .row-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+/* The binder overview: value by source, and on a phone a short form with the rest behind one row. */
+.split-row {
+  grid-template-columns: auto auto minmax(0, 1fr) auto 38px;
+}
+.split-share {
+  text-align: right;
+}
+.overview-more {
+  display: none;
+}
+@media (max-width: 899px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    gap: 4px 16px;
+    align-items: center;
+    padding: 4px 2px 0;
+  }
+  .overview .figure {
+    font-size: 30px;
+  }
+  .overview-chart .eyebrow {
+    display: block;
+    text-align: right;
+  }
+  .overview-chart .spark {
+    height: 44px;
+  }
+  .overview-moves > span:nth-child(2),
+  .overview-split {
+    display: none !important;
+  }
+  .overview.is-open .overview-moves > span:nth-child(2) {
+    display: inline !important;
+  }
+  .overview.is-open .overview-split {
+    display: grid !important;
+    grid-column: 1 / -1;
+    padding-top: 10px;
+  }
+  .split-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto 38px;
+    padding: 3px 0;
+  }
+  .split-row small,
+  .split-row b {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: baseline;
+  }
+  .overview-more {
+    grid-column: 1 / -1;
+    order: 9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 0 2px;
+    border: 0;
+    border-top: 1px solid var(--edge);
+    background: none;
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .overview.is-open .overview-more .chev {
+    transform: rotate(225deg) translate(-2px, -2px);
+  }
+}
+
+/* Headings that outrank what they head. */
+.series h2 {
+  font-size: 17px;
+}
+.more h2,
+.scan h2,
+.pack-after h2 {
+  font-size: 16px;
+}
+.chart-read > span:only-child {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.range-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 200px));
+  gap: 24px;
+}
+.range-stats dd span {
+  font-size: 12px;
+}
+
+/* A card's form: priority as three hearts, a line before the actions, and a quiet "Saved". */
+.rating {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rating button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.rating button:hover {
+  background: var(--field);
+}
+.rating button.on {
+  color: var(--accent);
+}
+.rating small {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.form .actions {
+  margin-top: 2px;
+  padding-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+.form textarea {
+  resize: none;
+}
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: end;
+  margin-top: -52px;
+  color: var(--good);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
+}
+.btn--outline {
+  background: transparent;
+  border-color: var(--edge-2);
+  color: var(--text);
+}
+.btn--outline:hover {
+  background: var(--field);
+  border-color: var(--edge-2);
+}
+.pack-tally .btn--outline {
+  margin-left: 0;
+}
+
+/* Lighter shadows on the light theme. */
+:root[data-theme='light'] {
+  --card-shadow: rgba(25, 26, 29, 0.16);
+  --float: 0 8px 24px rgba(20, 20, 25, 0.1);
+}
+.face {
+  box-shadow:
+    0 6px 16px -8px var(--card-shadow),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+}
+:root[data-theme='light'] .hcard::before {
+  inset: 7% 6% -3%;
+  background: rgba(25, 26, 29, 0.22);
+  filter: blur(6cqw);
+}
+:root[data-theme='light'] .hcard--full::after {
+  display: none;
+}
+
+/* A card's page on a phone: previous and next live in the bar beside the count; the status moves under the title. */
+.bar-step,
+.detail-status {
+  display: none;
+}
+.where--count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+@media (max-width: 899px) {
+  .step {
+    display: none;
+  }
+  .bar-step {
+    display: inline-flex;
+    width: 40px;
+    min-height: 40px;
+  }
+  .bar-step:disabled {
+    opacity: 0.3;
+  }
+  .where--status {
+    display: none;
+  }
+  .sheet-bar .where--count {
+    margin: 0 auto;
+  }
+  .detail-status {
+    display: inline;
+  }
+  .sheet > .detail {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The add screen's bar on a phone: Back and the two scan buttons, then the search across the full width. */
+@media (max-width: 699px) {
+  .sheet-bar.sheet-bar--search {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .sheet-bar--search .scan-btn {
+    margin-left: 0;
+  }
+  .sheet-bar--search .scan-btn:first-of-type {
+    margin-left: auto;
+  }
+  .sheet-bar--search .search {
+    order: 3;
+    flex: 1 0 100%;
+  }
+}
+.search input[type='search'] {
+  flex: 1 1 auto;
+  order: 0;
+  width: 100%;
+}
+
+/* ═══ Round three of the review (8.4): the last of the phone toolbar, table proportions, finish ═══ */
+
+/* Summaries never trail off: the longer half shows only where it fits whole. */
+.tools .top-sum {
+  overflow: visible;
+  text-overflow: clip;
+}
+@media (max-width: 899px) {
+  .top-sum-more {
+    display: none;
+  }
+}
+
+/* Phone toolbar: search and sort share the full width and end on the page's edge. */
+@media (max-width: 699px) {
+  .tools .pick {
+    width: auto;
+    min-width: 150px;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  .pill {
+    padding: 0 10px;
+  }
+  .tools .filters {
+    gap: 6px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent);
+    padding-right: 8px;
+  }
+  /* The dock rests on a fade of the page, so what scrolls under it dims instead of colliding with it. */
+  .dock::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(-48px - env(safe-area-inset-bottom));
+    height: calc(144px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 70%);
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .dock.is-away::before,
+  body.is-paging .dock::before,
+  body.is-arranging .dock::before {
+    opacity: 0;
+  }
+  body.is-paging .dock-bar {
+    display: none;
+  }
+  .dock-bar {
+    position: relative;
+  }
+  #root {
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The table's columns: nearly half for the card, the rest shared by range, line, price and change. */
+@media (min-width: 900px) {
+  .row {
+    grid-template-columns: 46px minmax(0, 4.3fr) minmax(0, 1.7fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 20px;
+  }
+  .row .spark {
+    width: 100%;
+    max-width: 170px;
+    height: 30px;
+  }
+  .row--head {
+    font-size: 13px;
+  }
+  .row-set,
+  .row-range {
+    font-size: 14px;
+  }
+  .tile-set {
+    font-size: 14px;
+  }
+  .set-name {
+    font-size: 13px;
+  }
+}
+:root[data-theme='light'] {
+  --muted: #5b5f68;
+}
+
+/* Under a found card the two actions keep to the picture's width. */
+.hit-buttons {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.hit-buttons .chip {
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+}
+@media (min-width: 700px) {
+  .hit-buttons .chip {
+    font-size: 12.5px;
+    gap: 4px;
+  }
+}
+
+/* The phone's pack: crimped ends, a fold of light and a shadow, still only two flat pieces to move. */
+.lp-strip,
+.lp-skin {
+  border-radius: 0;
+}
+.lp-strip {
+  inset: 0 0 89% 0;
+  -webkit-mask: conic-gradient(from 135deg at 50% 0, #0000, #000 1deg 89deg, #0000 90deg) 0 0 / calc(var(--pw) / 22) 100%;
+  mask: conic-gradient(from 135deg at 50% 0, #0000, #000 1deg 89deg, #0000 90deg) 0 0 / calc(var(--pw) / 22) 100%;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0 1px, rgba(255, 240, 200, 0.1) 1px 2px, transparent 2px 5px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.3), rgba(255, 250, 230, 0.12) 45%, rgba(0, 0, 0, 0.32)),
+    linear-gradient(170deg, var(--pk-a), var(--pk-b));
+}
+.lp-skin {
+  -webkit-mask:
+    linear-gradient(#000, #000) 0 0 / 100% calc(100% - var(--pw) / 44) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) 0 100% / calc(var(--pw) / 22) calc(var(--pw) / 44) repeat-x;
+  mask:
+    linear-gradient(#000, #000) 0 0 / 100% calc(100% - var(--pw) / 44) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) 0 100% / calc(var(--pw) / 22) calc(var(--pw) / 44) repeat-x;
+  box-shadow: none;
+}
+.lp-body {
+  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.45));
+}
+/* The bottom seal's crimp, and a soft fold of light down the foil. */
+.lp-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0 1px, rgba(255, 240, 200, 0.1) 1px 2px, transparent 2px 5px) 0 100% / 100% 7% no-repeat,
+    linear-gradient(105deg, transparent 8%, rgba(255, 250, 230, 0.2) 11%, rgba(255, 250, 230, 0.04) 16%, transparent 22%),
+    radial-gradient(90% 26% at 50% 4%, rgba(255, 248, 220, 0.22), transparent 70%),
+    linear-gradient(118deg, transparent 54%, rgba(255, 255, 255, 0.07) 62%, transparent 70%);
+}
+.pack-hint {
+  line-height: 1.6;
+}
+
+/* A set with no logo gets its name as a wordmark: small capitals, evenly broken, between two
+   hairlines, with the set's own symbol above when it has one. */
+.set-logo--none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  font-size: inherit;
+}
+.set-logo--none .set-symbol {
+  max-height: 16px;
+  max-width: 28px;
+  opacity: 0.85;
+}
+.set-word {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 4px 2px;
+  border-block: 1px solid var(--edge-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--text);
+}
+.set-symbol + .set-word {
+  -webkit-line-clamp: 2;
+}
+/* Dark logos keep their edge on the dark surface. */
+:root[data-theme='dark'] .set-logo img,
+:root[data-theme='dark'] .set-title img,
+:root[data-theme='dark'] .pack-logo img {
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.08));
+}
+/* In a table row the star sits by the name; the one among the badges would be a second. */
+.row-badges .star {
+  display: none;
+}
+.row-badges:not(:has(.badge, .row-target)) {
+  display: none;
+}
+
+/* Short numbered steps inside a settings field. */
+.steps {
+  margin: 2px 0 0;
+  padding-left: 1.3em;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--text-2, var(--muted));
+}
+.steps b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ── Accounts and shared binders ──────────────────────────────────────────────────────────────── */
+
+/* The door: GitHub first when it is offered, the password below it. */
+.door {
+  padding: 0 20px;
+  width: min(380px, 100%);
+}
+.door-form {
+  display: grid;
+  gap: 16px;
+}
+.door .door-github {
+  justify-self: stretch;
+  min-height: 44px;
+}
+.door-or {
+  margin: 4px 0 -4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.door-said {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.door-said b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* A person: their picture, their name over a quiet line, and what can be done at the right. */
+.avatar {
+  flex: none;
+  border-radius: 50%;
+  background: var(--field);
+  object-fit: cover;
+}
+.avatar--none {
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+}
+.who,
+.people-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.who-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.who-name b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.who-name b,
+.who-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who-name small,
+.people-you {
+  color: var(--muted);
+  font-size: 13px;
+}
+.people-list {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--edge);
+  list-style: none;
+}
+.people-list .btn {
+  min-height: 32px;
+}
+/* Someone asking to join: their own words under their name (wrapping, never cut), and the three answers
+   beside it, or underneath on a phone. */
+.who-note {
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.people-asked li {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.people-acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .people-acts {
+    flex-basis: 100%;
+    padding-left: 38px;
+  }
+}
+.door-ask .field input {
+  width: 100%;
+}
+.people-you {
+  padding: 0 8px;
+}
+
+/* A setting that is on or off: the words at the left, the switch at the right, the whole row to tap. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.switch-row > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.switch-row b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.switch-row small {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: 99px;
+  background: var(--edge-2);
+  transition: background 0.16s ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s ease;
+}
+.switch-row[aria-checked='true'] .switch {
+  background: var(--good);
+}
+.switch-row[aria-checked='true'] .switch::after {
+  transform: translateX(18px);
+}
+.name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+/* The way to other people's binders, from the binder's own summary line: words, not a button. */
+.link-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.link-quiet:hover {
+  color: var(--text);
+}
+
+/* Shared binders: one row a binder. Who, how many, a few of the cards, and the one figure. */
+.sheet-body.people > * {
+  max-width: 860px;
+}
+.people-rows {
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.people-rows li + li {
+  border-top: 1px solid var(--edge);
+}
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.person:hover {
+  background: var(--panel-2);
+}
+.person > .icon {
+  color: var(--muted);
+}
+.faces {
+  display: inline-flex;
+  flex: none;
+}
+.faces .avatar + .avatar {
+  margin-left: -10px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.person-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.person-name b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-name small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.person-cards {
+  display: flex;
+  gap: 6px;
+}
+.person-cards img {
+  width: 40px;
+  aspect-ratio: 63 / 88;
+  border-radius: 3px;
+  background: var(--field);
+  object-fit: cover;
+}
+.person-value {
+  min-width: 74px;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.people-mine {
+  margin-top: 18px;
+}
+
+/* Somebody's binder, opened: their name and its worth, then the same views as your own. */
+.theirs-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.theirs-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.theirs-head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.theirs-head p b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.theirs-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.theirs-tools .search {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+@media (max-width: 699px) {
+  /* On a phone the row keeps who and how much on one line, and the cards go beneath. */
+  .person {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'faces name value chev'
+      'cards cards cards cards';
+    gap: 10px 12px;
+    padding: 14px 0;
+  }
+  .person .faces {
+    grid-area: faces;
+  }
+  .person-name {
+    grid-area: name;
+  }
+  .person-value {
+    grid-area: value;
+    min-width: 0;
+  }
+  .person > .icon {
+    grid-area: chev;
+  }
+  .person-cards {
+    grid-area: cards;
+    gap: 8px;
+  }
+  .person-cards img {
+    width: calc((100% - 24px) / 4);
+    max-width: 84px;
+    border-radius: 4px;
+  }
+  .person-cards:empty {
+    display: none;
+  }
+  .theirs-tools .seg {
+    display: flex;
+    width: 100%;
+  }
+  .theirs-tools .seg button {
+    flex: 1;
+  }
+  .theirs-tools .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .link-quiet {
+    margin-left: 10px;
+  }
+  /* Beside the layout switch there's no room for it on a phone: it takes the line under the count. */
+  .tools .top-sum:has(.link-quiet) {
+    white-space: normal;
+    overflow: visible;
+  }
+  .tools .top-sum .link-quiet {
+    display: flex;
+    margin-left: 0;
+    min-height: 32px;
+  }
+}
+@media (max-width: 480px) {
+  .who {
+    flex-wrap: wrap;
+  }
+}
+
+/* ── Loading ─────────────────────────────────────────────────────────────────────────────────
+   The loader: a small card with a gold foil band sliding across it. Placeholders: faint shapes
+   that breathe, one after another. What arrives fades up into place. Transforms and opacity only. */
+.loader {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 56px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  animation: arrive 0.3s ease-out 0.15s both;
+}
+.loader-card {
+  position: relative;
+  width: 40px;
+  height: 56px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--text) 28%, transparent);
+  overflow: hidden;
+  animation: loader-tilt 1.6s ease-in-out infinite;
+}
+.loader-card i {
+  position: absolute;
+  left: -40%;
+  top: 0;
+  width: 180%;
+  height: 9px;
+  background: var(--accent);
+  transform: translateY(-14px) rotate(-24deg);
+  animation: loader-foil 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.loader-label::after {
+  content: '…';
+}
+@keyframes loader-foil {
+  0% {
+    transform: translateY(-14px) rotate(-24deg);
+  }
+  70%,
+  100% {
+    transform: translateY(72px) rotate(-24deg);
+  }
+}
+@keyframes loader-tilt {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.ph {
+  animation: arrive 0.25s ease-out 0.12s both;
+  pointer-events: none;
+}
+.ph li {
+  display: grid;
+  gap: 8px;
+  animation: breathe 1.5s ease-in-out infinite both;
+}
+.ph-box,
+.ph-line {
+  display: block;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.ph--cards .ph-box,
+.ph--hits .ph-box {
+  aspect-ratio: 5 / 7;
+  border-radius: 4.5% / 3.2%;
+}
+.ph-line {
+  height: 11px;
+  width: 72%;
+  border-radius: 6px;
+}
+.ph-line--short {
+  width: 44%;
+}
+.ph--sets .ph-box {
+  height: 118px;
+  border-radius: 14px;
+}
+.ph-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.ph--rows .ph-box {
+  height: 76px;
+  border-radius: 16px;
+}
+/* What was waited for comes in softly instead of popping. */
+ul.grid:not(.ph),
+ul.hits:not(.ph),
+.series,
+ul.sets:not(.ph),
+ul.list,
+.people-rows,
+.theirs-head {
+  animation: arrive 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader,
+  .loader-card,
+  .loader-card i,
+  .ph,
+  .ph li,
+  ul.grid,
+  ul.hits,
+  .series,
+  ul.sets,
+  ul.list,
+  .people-rows,
+  .theirs-head {
+    animation: none;
+  }
+  .loader-card i {
+    transform: translateY(18px) rotate(-24deg);
+  }
+}
+
+/* ── Live scan: the camera with the guide drawn over it, found cards underneath ─────────────── */
+.live-body {
+  /* A column, not a grid: on Android a grid row came out shorter than the camera, and the found cards sat on top of it. */
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-x: hidden;
+}
+.live-body > * {
+  flex: none;
+}
+.live-body > * {
+  min-width: 0;
+}
+.live-view {
+  position: relative;
+  /* As wide as fits, but never taller than 52% of the screen, so what was scanned shows underneath; the shape stays 3 by 4. */
+  width: min(100%, 520px, 39vh);
+  margin: 0 auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0b0d12;
+}
+.live-view video,
+.live-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #e9e6df;
+}
+.live-cover .loader {
+  color: inherit;
+}
+.live-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(11, 13, 18, 0.72);
+  color: #f3efe6;
+  font-size: 14px;
+  white-space: nowrap;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-hint--got {
+  background: var(--accent);
+  color: #1a1408;
+  font-weight: 600;
+}
+
+/* The nickname list in Settings: folded away, opened by a line with a chevron, scrolls inside itself. */
+.nick-all summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 4px 0;
+}
+.nick-all summary::-webkit-details-marker {
+  display: none;
+}
+.nick-all .nicks {
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+.nick-all .nicks li svg {
+  opacity: 0.5;
+  vertical-align: -0.1em;
+}
+
+/* ── About (About.tsx): the small print as plain headings over a sentence or two, no boxes ───────── */
+.about {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 0;
+}
+.about dt {
+  margin-top: 11px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.about dt:first-child {
+  margin-top: 0;
+}
+.about dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.about-alive {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+/* Under the sign-in: whose site this is not, and the way to the rest. */
+.door-foot {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.door-foot p {
+  margin: 0;
+}
+.door-about {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--edge-2);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.door-about:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The price check: a tag on each found card, a floating pill with the running total, and its sheet. */
+.hit {
+  position: relative;
+}
+.hit-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  font-size: 17px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.hit-tag:active {
+  transform: scale(0.92);
+}
+.hit-tag.on {
+  background: var(--text);
+  color: var(--bg);
+}
+.tally-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(env(safe-area-inset-bottom) + 14px, 48px);
+  z-index: 21;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 20px;
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tally-bar b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.tally {
+  z-index: 22;
+}
+.tally-body {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.tally-total {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 6px 0 14px;
+  border-bottom: 1px solid var(--edge);
+}
+.tally-total > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.tally-total strong {
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.tally-total dl {
+  display: flex;
+  gap: 22px;
+  margin: 10px 0 0;
+}
+.tally-total dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tally-total dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tally-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tally-rows li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.tally-rows img,
+.tally-blank {
+  width: 40px;
+  aspect-ratio: 63 / 88;
+  border-radius: 3px;
+  background: var(--panel-2);
+  object-fit: cover;
+}
+.tally-name {
+  display: grid;
+  min-width: 0;
+}
+.tally-name b,
+.tally-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tally-name b {
+  font-weight: 600;
+}
+.tally-name small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tally-price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tally-clear {
+  justify-self: start;
+}
+/* Room under the last row for the floating total. */
+.sheet:has(> .tally-bar) > .sheet-body {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+/* A scanned card's price, read at a glance under its name. */
+.hit-price {
+  margin: -2px 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── People, profiles and sharing one set of lists (docs/SOCIAL-DESIGN.md) ────────────────────── */
+/* A profile checked from Settings, and the favourite picker, open over the Settings dialog. */
+.sheet--over {
+  z-index: 35;
+}
+.veil--over {
+  z-index: 45;
+}
+/* Words that act, inside a sentence. */
+.link-inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--edge-2);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-inline:hover {
+  text-decoration-color: currentColor;
+}
+/* A setting inside a setting: its label, the control, a line about it. */
+.sub {
+  display: grid;
+  gap: 7px;
+}
+.sub > span,
+.sub > small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.sub > small {
+  line-height: 1.4;
+}
+
+/* The binder's pages: whether this page is one of the three shown on the profile. */
+.dbinder-show {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(760px, calc((100vh - 210px) * 0.716));
+  margin: 0 auto 10px;
+}
+.dbinder-show .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dbinder-show .chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dbinder-show small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The favourite card in Settings: a small card, what it is, and the button. */
+.fav-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.fav-row img,
+.fav-none {
+  flex: none;
+  width: 38px;
+  aspect-ratio: 63 / 88;
+  border-radius: 3px;
+  background: var(--field);
+  object-fit: cover;
+}
+.dialog--pick {
+  width: min(560px, 100%);
+  max-height: min(86vh, 760px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.fav-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+}
+.fav-pick button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  aspect-ratio: 63 / 88;
+  overflow: hidden;
+  cursor: pointer;
+}
+.fav-pick img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fav-pick button.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* People: a small heading over each part, and requests to answer as plain rows. */
+.people-part + .people-part {
+  margin-top: 26px;
+}
+.people-part h3,
+.profile-pages h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.people-asks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-asks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.people-ask-who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.people-ask-who b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-value:empty {
+  min-width: 0;
+}
+
+/* A profile: who they are and their figures beside the favourite card, then the pages they show. */
+.sheet-body.profile > * {
+  max-width: 900px;
+}
+.profile-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px 56px;
+  padding: 18px 0 30px;
+  animation: arrive 0.3s ease-out both;
+}
+.profile-top--plain {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 18px;
+}
+.profile-who {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+.profile-who h2 {
+  margin: 0;
+  max-width: 100%;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.figures {
+  display: flex;
+  gap: 34px;
+  margin: 2px 0 4px;
+}
+.figures dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.figures dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.profile-acts,
+.friend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.friend .note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.friend-are {
+  color: var(--good);
+}
+.profile-fav {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  margin: 0;
+}
+.profile-fav figcaption {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+.profile-fav-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-pages {
+  padding-top: 22px;
+  border-top: 1px solid var(--edge);
+}
+.profile-pages h3 {
+  margin-bottom: 12px;
+  text-align: center;
+}
+.profile-none {
+  padding-top: 22px;
+  border-top: 1px solid var(--edge);
+}
+
+/* An invitation to share someone's lists: whose, what it means, yes or not now. */
+.join-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.join-who h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.join-says {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 699px) {
+  /* On a phone the card is the picture: name and figures first, the card under them, centred. */
+  .profile-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding: 6px 0 26px;
+  }
+  .profile-who h2 {
+    font-size: 28px;
+  }
+  .figures {
+    gap: 28px;
+  }
+  .profile-acts .btn {
+    min-height: 44px;
+  }
+  .people-asks li {
+    flex-wrap: wrap;
+  }
+  .people-ask-who {
+    flex-basis: 100%;
+  }
+  .people-asks .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+  .dbinder-show {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-top {
+    animation: none;
+  }
+}
+/* Words that act still need a finger's height on a touch screen. */
+@media (pointer: coarse) {
+  .link-inline,
+  .profile-fav-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}
+
+/* After the design review of 24 Dec: the profile and People sit in a narrower column on a wide
+   screen, one figure leads, and a whole binder's heading lines up with its pages. */
+.sheet-body.people > * {
+  max-width: 720px;
+}
+.person-cards img {
+  width: 46px;
+}
+.sheet-body.profile > .profile-top {
+  max-width: 720px;
+  gap: 24px 48px;
+  padding: 12px 0 24px;
+}
+.figures {
+  align-items: baseline;
+}
+.figures dd {
+  font-size: 20px;
+  font-weight: 500;
+}
+.figures div:first-child dd {
+  font-size: 28px;
+  font-weight: 600;
+}
+.figures div {
+  display: grid;
+  align-content: end;
+}
+.theirs--pages > .theirs-head,
+.theirs--pages > .theirs-tools {
+  max-width: min(760px, calc((100vh - 210px) * 0.716));
+}
+.theirs--pages > .theirs-tools {
+  justify-content: space-between;
+}
+.fav-pick-foot {
+  display: flex;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.dbinder-show {
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.profile-none {
+  padding: 24px 0;
+}
+.join {
+  gap: 14px;
+}
+@media (max-width: 699px) {
+  .person-cards img {
+    width: calc((100% - 24px) / 4);
+  }
+  .sheet-body.profile > .profile-top {
+    gap: 26px;
+    padding: 6px 0 26px;
+  }
+}
+
+/* ── You: profile, people and account in one place (You.tsx) ──────────────────────────────────── */
+/* The way in is your own picture in the top bar. On a phone it takes the Settings button's place
+   (Settings is then opened from inside You), so the bar still holds three tabs and one button. */
+.you-btn {
+  padding: 0;
+}
+.you-btn .avatar {
+  display: block;
+}
+@media (max-width: 699px) {
+  .top-actions:has(.you-btn) > .btn--icon:not(.you-btn) {
+    display: none;
+  }
+}
+.sheet-bar .you-settings {
+  margin-left: 12px;
+}
+:is(.sheet-body.you, .you-flat) > * {
+  max-width: 600px;
+}
+.you-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0 24px;
+}
+.you-head h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.you-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+/* Each part: a heading that can be found at a glance, then its rows. */
+.you-part {
+  display: grid;
+  gap: 14px;
+  padding: 24px 0;
+  border-top: 1px solid var(--edge);
+}
+.you-part > h3 {
+  margin: 0 0 -2px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.you-part > small,
+.you-part .sub > small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+.you-part .seg {
+  justify-self: start;
+}
+.you-part .people-list {
+  margin-top: 0;
+}
+.you-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.you-rows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.you-rows li + li {
+  border-top: 1px solid var(--edge);
+}
+.you-who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.you-who > .icon {
+  color: var(--muted);
+}
+@media (max-width: 699px) {
+  .you-head {
+    padding: 6px 0 20px;
+  }
+  .you-head h2 {
+    font-size: 24px;
+  }
+  .you-part .seg {
+    display: flex;
+    justify-self: stretch;
+  }
+  .you-part .seg button {
+    flex: 1;
+  }
+  .you-part .btn {
+    min-height: 44px;
+  }
+}
+.you-part .who-name small {
+  overflow: visible;
+  white-space: normal;
+}
+/* After Astra's second review (24 Dec): the name sits beside the pictures, and on a phone a request
+   keeps the whole name, with its two answers on a line beneath. */
+.profile-name {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+.join-cost {
+  color: var(--text);
+  font-weight: 500;
+}
+.you--admin > .you-part {
+  border-top: 0;
+  padding-top: 8px;
+}
+@media (max-width: 699px) {
+  .profile-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .profile-name h2 {
+    min-width: 0;
+  }
+  .profile-who {
+    gap: 16px;
+  }
+  .you-rows li {
+    flex-wrap: wrap;
+  }
+  .you-rows li:has(> .btn) {
+    padding-bottom: 12px;
+  }
+  .you-rows li:has(> .btn) .you-who {
+    flex-basis: 100%;
+  }
+  .you-rows li > .btn {
+    flex: 1;
+  }
+}
+
+/* The card's page: a full-view button on the stage, a pager under the card on touch screens, and the full view itself. */
+.detail {
+  touch-action: pan-y; /* sideways swipes are ours (next and previous card); up and down still scrolls */
+}
+.detail-stage {
+  position: relative;
+}
+.stage-full {
+  position: absolute;
+  right: max(4px, calc(50% - 250px));
+  bottom: 96px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+  font-size: 17px;
+  cursor: pointer;
+}
+.stage-full:hover {
+  color: var(--text);
+}
+.stage-pager {
+  display: none;
+}
+@media (pointer: coarse) {
+  .stage-pager {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    width: 100%;
+    max-width: 420px;
+    min-height: 52px;
+    margin-top: -8px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+  }
+  .stage-pager .btn {
+    min-height: 44px;
+  }
+  .stage-full {
+    bottom: 150px;
+  }
+}
+.fullcard {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: fullcard-in 0.18s ease-out;
+  touch-action: none;
+}
+@keyframes fullcard-in {
+  from {
+    opacity: 0;
+  }
+}
+.fullcard-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullcard {
+    animation: none;
+  }
+}
+/* ── Round two, after the owner used it on his phone (24 Dec): People is a main tab, You opens on
+   your own profile, and the pages a profile shows are chosen from thumbnails. ─────────────────── */
+/* A request waiting: one gold dot on the People tab and on You's row. */
+.tab-dot,
+.you-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 2px;
+}
+@media (max-width: 699px) {
+  /* Four tabs and your picture: the words give a little so all five fit a small phone. */
+  .top .tabs {
+    flex: 1;
+    min-width: 0;
+  }
+  .top .tabs button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 359px) {
+  .top .tabs button {
+    padding: 0 3px;
+    font-size: 13.5px;
+  }
+}
+
+/* People as a main screen: you first, then everyone, in one column. */
+main.people {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.people-you-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 22px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.people-you-row > .icon,
+.people-you-go {
+  color: var(--muted);
+  font-size: 14px;
+}
+main.people .people-part h3 {
+  margin-bottom: 2px;
+}
+
+/* Your own profile: the same picture others get, with the way to change each part beside it. */
+.you-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.you-state .icon {
+  color: var(--good);
+}
+.you-state--off {
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.you-state--off b {
+  color: var(--text);
+  font-weight: 600;
+}
+.sheet-body.you-profile > .you-state {
+  max-width: 720px;
+}
+.profile-who h2 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.profile-edit {
+  flex: none;
+  color: var(--muted);
+}
+.profile-rename {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.profile-rename input {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.profile-change {
+  margin-top: 10px;
+}
+.profile-fav--none,
+.profile-pages-none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px;
+  border: 1.5px dashed var(--edge-2);
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+.profile-fav--none {
+  aspect-ratio: 63 / 88;
+  justify-self: center;
+}
+.profile-fav--none b,
+.profile-pages-none b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.profile-fav--none:hover,
+.profile-pages-none:hover {
+  border-color: var(--muted);
+}
+.sheet-body.profile > .profile-pages-none {
+  width: 100%;
+  max-width: 720px;
+  min-height: 150px;
+}
+.profile-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.profile-pages-head h3 {
+  margin: 0;
+}
+/* Under the profile: four rows, each its own screen. */
+.sheet-body.profile > .you-menu {
+  max-width: 720px;
+  margin-top: 34px;
+  border-top: 1px solid var(--edge);
+}
+.you-menu .you-who {
+  min-height: 64px;
+}
+.you-menu .who-name b {
+  font-size: 16px;
+}
+.you-part--first {
+  border-top: 0;
+  padding-top: 10px;
+}
+
+/* In the binder's Pages view: whether this page is on the profile, and the way to choose. */
+.dbinder-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--good);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.dbinder-mark--off {
+  color: var(--muted);
+  font-weight: 400;
+}
+.dbinder-show .btn {
+  min-height: 36px;
+}
+
+/* Choosing the pages, and the favourite card: thumbnails to tick. */
+.sheet-body.showcase > * {
+  max-width: 860px;
+}
+.showcase-head h2 {
+  margin: 4px 0 4px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.showcase-head p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.showcase-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 18px 14px;
+  padding: 0;
+  list-style: none;
+}
+.showcase-page {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.showcase-page b {
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.showcase-page small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.showcase-page:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mini-page {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 3px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #1d222c;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.mini-page img,
+.mini-page i {
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  object-fit: cover;
+}
+.showcase-page.on .mini-page {
+  outline-color: var(--accent);
+}
+.showcase-tick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  background: rgba(13, 16, 22, 0.45);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.showcase-page.on .showcase-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.sheet-body.showcase .fav-pick {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 12px;
+  padding: 3px;
+  overflow: visible;
+}
+.fav-pick li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.fav-pick li > b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fav-pick button {
+  position: relative;
+}
+.fav-pick-now {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sheet-body.showcase .fav-pick-foot {
+  margin-top: 22px;
+}
+@media (max-width: 699px) {
+  .showcase-pages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sheet-body.showcase .fav-pick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .you-state--off {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .you-state--off .btn {
+    min-height: 44px;
+  }
+  .profile-rename {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .profile-rename input {
+    grid-column: 1 / -1;
+  }
+  .profile-rename .btn {
+    min-height: 44px;
+  }
+  .profile-pages-head {
+    justify-content: space-between;
+  }
+  .sheet-body.profile > .you-menu {
+    margin-top: 26px;
+  }
+}
+.people-you-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.people-you-name b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.people-you-name small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+/* With no Scan and Add bar (Packs, People) nothing floats at the bottom, so nothing fades under it. */
+.dock:not(:has(.dock-bar))::before {
+  display: none;
+}
+.sheet-body.you-profile > .you-state--off {
+  margin-bottom: 18px;
+}
+.dbinder-show {
+  justify-content: space-between;
+}
+
+/* After Astra's third review (24 Dec). */
+/* A person whose whole binder is open to you: the way straight in, beside the row. */
+.people-rows li.has-binder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.people-rows li.has-binder .person {
+  flex: 1;
+  min-width: 0;
+}
+.person-binder {
+  flex: none;
+}
+main.people .person-cards img {
+  width: 60px;
+}
+/* A heading inside a part, a pair of equal buttons, and a rule before the last thing in a part. */
+.sub-title {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.you-rule {
+  width: 100%;
+  height: 1px;
+  margin: 10px 0;
+  border: 0;
+  background: var(--edge);
+}
+:is(.sheet-body.you, .you-flat) .you-part {
+  gap: 22px;
+}
+/* Your own profile before there is a binder: one thing to do. */
+.profile-start {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 30px 20px;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+.profile-start b {
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+}
+.profile-start .btn {
+  margin-top: 8px;
+}
+.dbinder-show {
+  min-height: 36px;
+  margin-bottom: 8px;
+}
+@media (max-width: 699px) {
+  .people-rows li.has-binder {
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+  }
+  .people-rows li.has-binder .person {
+    flex-basis: 100%;
+    padding-bottom: 10px;
+  }
+  .person-binder {
+    flex: 1;
+    min-height: 44px;
+  }
+  main.people .person-cards img {
+    width: calc((100% - 24px) / 4);
+  }
+  .pair .btn {
+    min-height: 44px;
+  }
+}
+:is(.sheet-body.you, .you-flat) .switch-row b {
+  font-size: 16px;
+}
+
+/* After Astra's fourth review (24 Dec): the last four phone screens under the bar. */
+.btn--bad,
+.btn--bad:hover {
+  color: var(--bad);
+}
+.people-list--plain {
+  margin-top: -10px;
+  padding-top: 0;
+  border-top: 0;
+}
+.you-never {
+  padding-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+:is(.sheet-body.you, .you-flat) .you-part {
+  gap: 24px;
+}
+:is(.sheet-body.you, .you-flat) .sub {
+  gap: 8px;
+}
+:is(.sheet-body.you, .you-flat) .you-part > small,
+:is(.sheet-body.you, .you-flat) .sub > small,
+:is(.sheet-body.you, .you-flat) .switch-row small {
+  font-size: 14px;
+  line-height: 20px;
+}
+/* A prompt to choose is small; the card itself gets the room once there is one. */
+.profile-fav--none {
+  width: 100% !important;
+  max-width: 720px;
+  min-height: 144px;
+  aspect-ratio: auto;
+  border-radius: 16px;
+}
+.sheet-body.profile > .profile-pages-none {
+  min-height: 120px;
+  margin-top: 16px;
+  border-radius: 16px;
+}
+.profile-top:has(.profile-fav--none) {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 0;
+}
+.dbinder-name + .dbinder-show,
+.dbinder-show {
+  margin-top: 0;
+}
+.dbinder-mark,
+.dbinder-show .btn {
+  font-size: 14px;
+  font-weight: 500;
+}
+.dbinder-show .btn {
+  min-height: 40px;
+}
+.dbinder-count {
+  color: var(--muted);
+}
+
+/* Scanned cards as short rows under the camera: a small picture, the name, the price, the buttons. */
+.hits.hits--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.hits--compact .hit {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'pic name price'
+    'pic set price'
+    'pic buttons tag';
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.hits--compact .hit-pic {
+  grid-area: pic;
+  align-self: start;
+}
+.hits--compact .hit img,
+.hits--compact .hit-blank {
+  margin: 0;
+}
+.hits--compact .hit-name {
+  grid-area: name;
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hits--compact .hit-set {
+  grid-area: set;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hits--compact .hit-price {
+  grid-area: price;
+  margin: 0;
+  font-size: 17px;
+  text-align: right;
+  white-space: nowrap;
+}
+.hits--compact .hit-buttons {
+  grid-area: buttons;
+  margin-top: 6px;
+}
+.hits--compact .hit-buttons .chip {
+  min-height: 36px;
+  flex: 0 1 auto;
+}
+.hits--compact .hit-tag {
+  grid-area: tag;
+  position: static;
+  justify-self: end;
+  margin-top: 6px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.hits--compact .hit-tag.on {
+  background: var(--text);
+}
+.live .scan-head {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.live-choice {
+  padding-top: 2px;
+}
+.hit-price--none {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.hits--compact .hit-price--none {
+  font-size: 13px;
+}
+.live .scan-head h2 {
+  font-size: 18px;
+}
+
+/* Live scan's condition check: the measured card beside a short verdict; the detail is behind "More". */
+.live-mode {
+  margin-left: auto;
+}
+.cond {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.cond-result {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.cond-pic {
+  width: 100%;
+  aspect-ratio: 750 / 1050;
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.cond-words {
+  display: grid;
+  gap: 10px;
+}
+.cond-words strong {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.cond-ratios {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+}
+.cond-ratios dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cond-ratios dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cond-versus {
+  margin: 0;
+  font-size: 14px;
+}
+.cond-more summary {
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.cond-more ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* The live picture steps aside while a taken photo is measured or shown. */
+.live-view[hidden] {
+  display: none;
+}
+
+/* ── The whole experience as journeys (25 Dec 2026, reviewed with Astra). ─────────────────────── */
+/* The price-check pill belongs to the screen it floats on: a card's page or another sheet opened
+   over the search or the scanner covers it, instead of the pill floating on top of that too. */
+.tally-bar:has(~ .sheet),
+.sheet.live:has(~ .sheet) .tally-bar {
+  display: none;
+}
+/* Until the price check has a card on it, the hint over found cards also says what the tag does. */
+.look-hint--tag::after {
+  content: 'Tap a card to look closer · tag it to add up prices';
+}
+@media (hover: hover) and (pointer: fine) {
+  .look-hint--tag::after {
+    content: 'Click a card to look closer · tag it to add up prices';
+  }
+}
+/* A condition result says which side and which kind of check it is; its detail spans the full width. */
+.cond-how {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cond-versus small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cond-more {
+  grid-column: 1 / -1;
+}
+/* A fold-open line says what a tap will do now. */
+details:not([open]) > summary .when-open,
+details[open] > summary .when-shut {
+  display: none;
+}
+/* "Got it" is a status, not a button: the camera's own dark pill, with gold only on the words. */
+.live-hint--got {
+  background: rgba(11, 13, 18, 0.82);
+  color: var(--accent);
+}
+/* Priority hearts: a full thumb's width each. */
+@media (pointer: coarse) {
+  .rating button {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* On a phone a dialog may use nearly the whole height, so Settings and About scroll less. */
+@media (max-width: 640px) {
+  .dialog {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+/* Round three. A condition check leaves room under a smaller camera for the result and the way to
+   check another, without scrolling. */
+.live:has(.cond) .live-view {
+  width: min(100%, 520px, 31vh);
+}
+.cond-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+/* The price check keeps the card's number in sight: only the set's name is cut short. */
+.tally-name small {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
+}
+.tally-name small span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* You's rows and the favourite picker line up under the centred profile on a wide screen. */
+.sheet-body.profile > .you-menu,
+.sheet-body.showcase > .fav-pick,
+.sheet-body.showcase > .fav-pick-foot {
+  width: 100%;
+  margin-right: auto;
+  margin-left: auto;
+}
+.you-asked {
+  margin-top: 6px;
+}
+/* Scanned cards are tapped with the other hand holding a card: full-height buttons on touch screens. */
+@media (pointer: coarse) {
+  .hits--compact .hit-buttons .chip {
+    min-height: 44px;
+  }
+  .hits--compact .hit-tag {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* The way out at the end of a long dialog. */
+.dialog-done {
+  justify-self: start;
+  margin-top: 18px;
+}
+.you-state--off small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.door-ask .field textarea {
+  width: 100%;
+  resize: none;
+}
+
+/* The shelf on a phone: two fingers switch between two cards across and three smaller ones (Grid in Gallery.tsx).
+   The browser's own pinch-zoom is off over the shelf so the gesture reaches it; scrolling is untouched. */
+@media (max-width: 699px) {
+  .grid {
+    touch-action: pan-y;
+  }
+  .grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+  .grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .grid--3 .tile-name {
+    font-size: 0.8rem;
+  }
+  .grid--3 .tile-set,
+  .grid--3 .tile-price .chg {
+    font-size: 0.68rem;
+  }
+  .grid--3 .tile-price b {
+    font-size: 1rem;
+  }
+  .grid--3 .tile-price svg,
+  .grid--4 .tile-price svg {
+    display: none;
+  }
+  /* Four across is for scanning the pictures: name on one line, the price, and nothing else. */
+  .grid--4 .tile-name {
+    font-size: 0.72rem;
+  }
+  .grid--4 .tile-name span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid--4 .tile-set,
+  .grid--4 .tile-price .chg,
+  .grid--4 .tile-badges,
+  .grid--4 .tile-name em {
+    display: none;
+  }
+  .grid--4 .tile-price b {
+    font-size: 0.85rem;
+  }
+}
+
+/* ── 25 Dec 2026, after the owner used it ───────────────────────────────────────────────────── */
+/* A list with nothing on it: three faint card shapes, what the list is for, and the one step that starts it. */
+.empty--start {
+  gap: 10px;
+  padding: clamp(48px, 14vh, 120px) 20px;
+  text-align: center;
+}
+.empty--start b {
+  color: var(--text);
+  font-size: 1.15rem;
+}
+.empty--start p {
+  max-width: 34ch;
+  margin: 0 0 8px;
+}
+.empty-cards {
+  display: flex;
+  margin-bottom: 14px;
+}
+.empty-cards i {
+  width: 46px;
+  aspect-ratio: 63 / 88;
+  border-radius: 5px;
+  border: 1.5px dashed var(--edge);
+  background: var(--panel);
+}
+.empty-cards i:nth-child(1) {
+  transform: rotate(-9deg) translate(10px, 4px);
+}
+.empty-cards i:nth-child(2) {
+  position: relative;
+  z-index: 1;
+  border-style: solid;
+}
+.empty-cards i:nth-child(3) {
+  transform: rotate(9deg) translate(-10px, 4px);
+}
+/* The line about prices ends the page: at the bottom of the screen when the page is short, after the last row when it is long. */
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+#root > .foot {
+  margin-top: auto;
+}
+/* You, flat: who sees what, sharing and the danger zone follow the profile on the one screen. */
+.you-flat {
+  display: grid;
+  gap: 28px;
+  width: min(100%, 640px);
+  margin: 28px auto 0;
+}
+.you-flat .you-part > h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.sheet-bar .you-out {
+  margin-left: 8px;
+}
+.sheet-bar .you-settings {
+  display: inline-flex;
+  margin-left: auto;
+}
+/* Add friend with your own profile off: what it needs and the switch, in place. */
+.friend-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  max-width: 46ch;
+}
+.friend-needs span {
+  flex: 1 1 100%;
+  color: var(--muted);
+}
+.friend-needs b {
+  color: var(--text);
+}
+/* The people who build these same lists with you. */
+.people-sharers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-sharers li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.people-sharers small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+}
+.people > .search {
+  margin: 4px 0 8px;
+}
+/* On a phone the dock already holds Search cards, a thumb away: the empty list doesn't repeat it. */
+@media (max-width: 699px) {
+  .empty--start > .btn {
+    display: none;
+  }
+}
+
+/* The welcome tour: a ring of light around the control it is about, and a small card of words (Tour.tsx). */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+}
+.tour-dim,
+.tour-light {
+  position: fixed;
+  pointer-events: none;
+}
+.tour-dim {
+  inset: 0;
+  background: rgba(8, 10, 16, 0.62);
+}
+.tour-light {
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 200vmax rgba(8, 10, 16, 0.62);
+  transition:
+    left 0.3s ease,
+    top 0.3s ease,
+    width 0.3s ease,
+    height 0.3s ease;
+}
+.tour-card {
+  position: fixed;
+  left: calc(50% - min(170px, 50vw - 16px));
+  width: min(340px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--dialog-bg);
+  border: 1px solid var(--edge);
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.5);
+  animation: arrive 0.25s ease both;
+}
+.tour-card--middle {
+  top: 50%;
+  transform: translateY(-50%);
+  animation: none;
+}
+.tour-card > b {
+  font-size: 1.1rem;
+}
+.tour-card p {
+  margin: 0;
+  color: var(--muted);
+}
+.tour-card .tour-how {
+  font-size: 0.9rem;
+}
+.tour-card .tour-how b {
+  color: var(--text);
+}
+.tour-card > .btn {
+  justify-self: start;
+}
+.tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+.tour-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--edge-2);
+}
+.tour-dots i.on {
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-light {
+    transition: none;
+  }
+}
+
+/* The admin's row at the top of People, and Sign out asking once more in the bar. */
+.people-admin {
+  margin-top: 10px;
+}
+.people-admin .you-dot {
+  margin-left: auto;
+}
+.sheet-bar .you-out + .you-out {
+  margin-left: 6px;
+}
+
+/* ── The sign-in page as a landing page ─────────────────────────────────────────────────────── */
+/* A phone: name and one line, sign in, then the card and what the site does. A computer: about on the left, sign in on the right. */
+.landing {
+  display: grid;
+  gap: 28px;
+  width: min(440px, 100%);
+  margin: 0 auto;
+  padding: clamp(28px, 7vh, 72px) 20px 40px;
+  box-sizing: border-box;
+}
+.landing .door {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.landing-head h1 {
+  margin: 0 0 8px;
+  font-size: clamp(2rem, 6vw, 3rem);
+  letter-spacing: -0.03em;
+}
+.landing-head p {
+  margin: 0;
+  max-width: 32ch;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+.door h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.landing-more {
+  display: grid;
+  gap: 26px;
+  padding-top: 28px;
+  border-top: 1px solid var(--edge);
+}
+.landing-demo {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.landing-demo small,
+.landing-by {
+  color: var(--muted);
+}
+.landing-points {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-points li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.landing-points svg {
+  margin-top: 2px;
+  color: var(--text);
+}
+.landing-points b {
+  color: var(--text);
+  font-weight: 600;
+}
+.landing-by {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.landing-by a {
+  color: var(--text);
+}
+@media (min-width: 900px) {
+  .landing {
+    width: min(1040px, 100%);
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-areas:
+      'head door'
+      'more door';
+    column-gap: 80px;
+    align-items: start;
+  }
+  .landing-head {
+    grid-area: head;
+  }
+  .landing-more {
+    grid-area: more;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 40px;
+  }
+  .landing-by {
+    grid-column: 1 / -1;
+  }
+  .landing .door {
+    grid-area: door;
+    position: sticky;
+    top: 12vh;
+    padding: 28px;
+    border: 1px solid var(--edge);
+    border-radius: 20px;
+    background: var(--panel);
+    box-sizing: border-box;
+  }
+}
+
+/* Waiting to be let in: said plainly, with the one useful thing to press. */
+.door-wait {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.door-wait-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.05rem;
+}
+.door-wait-who img {
+  border-radius: 50%;
+}
+.door-wait p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.door-wait a {
+  color: var(--text);
+}
+
+/*
+ * Chinese (the language is chosen in Settings; `lang` on <html> follows it, see src/i18n).
+ * Only what the style sheet itself writes or what Chinese needs set differently goes here.
+ */
+/* The other language's name on the sign-in page: beside "About and privacy", in the same hand but quieter. */
+.door-foot {
+  grid-template-columns: auto 1fr;
+  column-gap: 16px;
+  align-items: baseline;
+}
+.door-foot p {
+  grid-column: 1 / -1;
+}
+.lang-link {
+  justify-self: start;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-link:hover {
+  color: var(--text);
+}
+/* The hint over found cards is written here, so its Chinese is too. */
+:lang(zh-Hans) .look-hint::after {
+  content: '轻点卡牌查看详情';
+}
+:lang(zh-Hans) .look-hint--tag::after {
+  content: '轻点卡牌查看详情 · 轻点标签加入算价';
+}
+/* Small print reads tight in Chinese at the English line height. */
+:lang(zh-Hans) .door-foot,
+:lang(zh-Hans) .about dd,
+:lang(zh-Hans) .field small {
+  line-height: 1.65;
+}
+/*
+ * The plain text in index.html is for search engines and browsers without scripts. Where scripts
+ * run, the app replaces it within a moment; until then it stays out of sight, so the page doesn't
+ * flash unstyled English before drawing in the chosen language.
+ */
+@media (scripting: enabled) {
+  #root > main.before-app {
+    visibility: hidden;
+  }
+}
+/*
+ * Chinese has no spaces, so a line may break between any two characters and leave one alone on the
+ * next line (a status ending in a lone 中, a count ending in a lone 卡). These lines are short
+ * pieces joined by " · ": they break at the spaces only, so a piece moves down whole. Headings
+ * share their words evenly over the lines.
+ */
+:lang(zh-Hans) :is(.where, .detail-set, .set-name, .people-list small, .person small) {
+  word-break: keep-all;
+}
+:lang(zh-Hans) :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* The menu under your picture: profile, settings, sign out. */
+.top-actions {
+  position: relative;
+}
+.you-pop-away {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.you-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 61;
+  display: grid;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: 16px;
+  /* Solid, not glass: the list behind showed through the words. */
+  background: var(--panel);
+  opacity: 1;
+  border: 1px solid var(--edge);
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.45);
+  backdrop-filter: none;
+}
+.you-pop > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.you-pop > button:hover,
+.you-pop > button:focus-visible {
+  background: var(--field);
+}
+/* A short question in the middle of the screen, with two big buttons. */
+.dialog--ask {
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 22px;
+  text-align: center;
+}
+.dialog--ask h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.dialog--ask p {
+  margin: 0;
+  color: var(--muted);
+}
+.dialog-ask-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.dialog-ask-acts .btn {
+  flex: 1;
+  min-height: 48px;
+}
+
+/* About: the voluntary page and the code, side by side. */
+.about-alive-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The coffee button wears Buy Me a Coffee's yellow in both themes. */
+.btn.btn--coffee {
+  background: #ffdd00;
+  border-color: #e6c700;
+  color: #1a1400;
+  font-weight: 600;
+}
+.btn.btn--coffee:hover {
+  background: #ffe433;
+}
+
+/* Four across leaves room for one placeholder line, as the real tiles show only a name. */
+@media (max-width: 699px) {
+  .ph.grid--4 .ph-line--short {
+    display: none;
+  }
+}
+
+/* Previous and next on the card's page: the arrow sits dead centre in its circle. */
+.step {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.step .icon {
+  display: block;
+  vertical-align: 0;
+}
+@media (max-width: 899px) {
+  .step {
+    display: none;
+  }
+}
+
+/* On a wide screen the card stays where it is while the details beside it scroll (the rule above made it relative for the full-view button; sticky holds that button just as well). */
+@media (min-width: 900px) {
+  .detail-stage {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+}
+
+/* The one-time pinch hint over the shelf on a phone (usePinchHint in Gallery.tsx). It takes no touches. */
+.pinch-hint {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  z-index: 15;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  padding: 20px 22px 16px;
+  border-radius: 20px;
+  background: rgba(24, 28, 36, 0.86);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.45);
+  animation: pinch-show 6.5s ease both;
+}
+.pinch-dots {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 64px;
+}
+.pinch-dots i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.18);
+  animation: pinch-a 1.6s ease-in-out infinite;
+}
+.pinch-dots i + i {
+  animation-name: pinch-b;
+}
+@keyframes pinch-a {
+  0%, 15% { transform: translate(-42px, 18px); opacity: 0.5; }
+  60%, 80% { transform: translate(-13px, 6px); opacity: 1; }
+  100% { transform: translate(-13px, 6px); opacity: 0; }
+}
+@keyframes pinch-b {
+  0%, 15% { transform: translate(42px, -18px); opacity: 0.5; }
+  60%, 80% { transform: translate(13px, -6px); opacity: 1; }
+  100% { transform: translate(13px, -6px); opacity: 0; }
+}
+@keyframes pinch-show {
+  0% { opacity: 0; }
+  6%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pinch-dots i { animation: none; }
+  .pinch-dots i { transform: translate(-13px, 6px); }
+  .pinch-dots i + i { transform: translate(13px, -6px); }
+}
+
+/* What the scanner says over the camera: short, and if a phrase is still too long it wraps instead of being cut off. */
+.live-hint {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  width: max-content;
+  text-align: center;
+  line-height: 1.3;
+  border-radius: 16px;
+}
+
+/* The price-check tag on a shelf tile, top right of the card, as on a found card. */
+.grid > li {
+  position: relative;
+}
+.tile-tag {
+  z-index: 2;
+}
+@media (max-width: 699px) {
+  .grid--3 .tile-tag {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    top: 4px;
+    right: 4px;
+  }
+  .grid--4 .tile-tag {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    top: 3px;
+    right: 3px;
+  }
+  /* On the main screen the running total sits just above the Search button, and drops when that slides away. */
+  .dock + .tally-bar {
+    bottom: calc(max(env(safe-area-inset-bottom) + 14px, 48px) + 66px);
+    transition: bottom 0.22s ease;
+  }
+  .dock.is-away + .tally-bar {
+    bottom: max(env(safe-area-inset-bottom) + 14px, 48px);
+  }
+}
+
+/* The price-check tag at the end of a list row: a quiet circle past the figures, with room kept for it in every row and the heading. */
+.table .list > li {
+  position: relative;
+}
+.table .row {
+  padding-right: 64px;
+}
+.row-tag {
+  top: 50%;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  font-size: 15px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.row-tag.on {
+  background: var(--text);
+}
+@media (max-width: 899px) {
+  .table .row {
+    padding-right: 54px;
+  }
+  .row-tag {
+    right: 10px;
+  }
+}
+
+/* Condition check, scanner 0.4: how far to trust the figures sits under them, and a direction that
+   gave no figure says so quietly instead of showing a number. */
+.cond-trust {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cond-ratios dd.unread {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 33px;
+}
+
+/* The landing page on a computer (owner, 26 Dec 2026): it scrolled too easily on a smaller screen and the
+   sign-in panel sat higher than what is beside it. The page is now centred in the window's height, the
+   panel is centred against the left column, and the spacing tightens on a short window so it fits. */
+@media (min-width: 900px) {
+  .landing {
+    min-height: 100dvh;
+    align-content: center;
+    align-items: center;
+    row-gap: 24px;
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+  .landing-head {
+    align-self: end;
+  }
+  .landing-more {
+    align-self: start;
+    row-gap: 18px;
+    padding-top: 24px;
+  }
+  .landing .door {
+    position: static;
+    align-self: center;
+  }
+}
+@media (min-width: 900px) and (max-height: 760px) {
+  .landing {
+    row-gap: 16px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+  .landing-head h1 {
+    margin-bottom: 4px;
+    font-size: 2.3rem;
+  }
+  .landing-head p {
+    max-width: 44ch;
+    font-size: 1rem;
+  }
+  .landing-more {
+    row-gap: 12px;
+    padding-top: 16px;
+  }
+  .landing-points {
+    gap: 9px;
+    font-size: 0.95rem;
+  }
+  .landing-demo {
+    gap: 8px;
+  }
+  .landing .door {
+    padding: 22px 24px;
+  }
+}
+/* The room #root keeps under the lists for the dock is not needed here, and was what made the page scroll. */
+@media (min-width: 900px) {
+  #root:has(> .landing) {
+    padding-bottom: 0;
+  }
+}
+/* A narrow computer window: less air between the columns, so the four points are not squeezed into a ribbon. */
+@media (min-width: 900px) and (max-width: 1139px) {
+  .landing {
+    grid-template-columns: minmax(0, 1fr) 330px;
+    column-gap: 36px;
+  }
+  .landing-more {
+    column-gap: 24px;
+  }
+  .landing .door {
+    padding: 22px;
+  }
+}
