@@ -1,10 +1,27 @@
+<div align="center">
+
+<img src="public/icons/icon-192.png" width="96" height="96" alt="P Cards icon: two cards, the front one with a gold foil band">
+
 # P Cards
 
-A small, free site for keeping a Pokémon card **wish list** and a **binder**: the cards you want, the cards you own, what each is worth on TCGplayer today and where that price has been. Cards are shown as cards you can pick up and turn. Made for checking quickly on a phone at a card show.
+**A free wish list and binder for Pokémon cards, made for a phone at a card show.**
+
+[![Checks](https://github.com/thegaminglegend/pcards/actions/workflows/ci.yml/badge.svg)](https://github.com/thegaminglegend/pcards/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-2f6f4f.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-React%20%2B%20Fastify-3178c6.svg)
+![Interface: English and Chinese](https://img.shields.io/badge/interface-English%20%C2%B7%20%E4%B8%AD%E6%96%87-8a6d1f.svg)
+
+**[Try it at cards.moseszhao.com](https://cards.moseszhao.com)** · **[Watch the film](https://www.youtube.com/watch?v=FT2qXX4YuXA)** · **[Run your own](#run-your-own)**
+
+<a href="https://buymeacoffee.com/mosesZhao"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="44" alt="Buy me a coffee"></a>
+
+<sub>Entirely optional: it helps keep the site live and updated.</sub>
+
+</div>
+
+Keep the cards you want and the cards you own, see what each is worth on TCGplayer today and where that price has been. Cards are shown as cards you can pick up and turn.
 
 > **An unofficial fan project.** Not affiliated with, endorsed, sponsored or approved by Nintendo, The Pokémon Company, Creatures, Game Freak or TCGplayer. Pokémon and card names, pictures and logos belong to their owners. This repository holds code: no card scans, set logos or anything made from them. The one exception is the card back shown on face-down cards.
-
-**Try it: [cards.moseszhao.com](https://cards.moseszhao.com)** · **[Buy me a coffee](https://buymeacoffee.com/mosesZhao)** if you'd like to help keep it live (entirely optional).
 
 ## Why we made it
 
@@ -114,7 +131,9 @@ The site is not meant for children under 13.
 
 ## Keeping it live
 
-P Cards is free. If you'd like to help keep the site live and keep it updated, you can [buy me a coffee](https://buymeacoffee.com/mosesZhao) (the **Sponsor** button at the top of this page leads to the same place). It is entirely voluntary: giving gets you nothing extra, not giving costs you nothing, and no part of the site will ever be paid for.
+P Cards is free. If you'd like to help keep the site live and keep it updated, you can buy me a coffee (the **Sponsor** button at the top of this page leads to the same place). It is entirely voluntary: giving gets you nothing extra, not giving costs you nothing, and no part of the site will ever be paid for.
+
+<a href="https://buymeacoffee.com/mosesZhao"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="44" alt="Buy me a coffee"></a>
 
 ## Licence
 
