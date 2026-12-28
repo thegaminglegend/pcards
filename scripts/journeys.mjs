@@ -311,34 +311,39 @@ await journey('j4', 'The camera', async ({ shot, timed }) => {
   await s.click('.live .hit-tag');
   await shot(s, 'scan-on-the-price-check', 500);
   await s.press('Condition');
-  await shot(s, 'condition-front-waiting', 1200);
-  await timed(s, 'Live condition check of the front', () => s.page.evaluate(() => (window.__card = 'front')), () => !!document.querySelector('.cond-result'));
-  await shot(s, 'condition-front-live-result', 600);
-  await s.click('.cond-more summary');
-  await s.page.evaluate(() => document.querySelector('.live-body').scrollTo(0, 99999));
-  await shot(s, 'condition-more-open-scrolled', 500);
-  await s.page.evaluate(() => (window.__card = 'none'));
+  await shot(s, 'condition-before-a-picture', 600);
+  const measured = async (what, button, photo) => {
+    const [chooser] = await Promise.all([s.page.waitForFileChooser({ timeout: 5000 }), s.page.evaluate((k) => document.querySelectorAll('.cond-take .btn')[k].click(), button)]);
+    const t1 = Date.now();
+    await chooser.accept([photo]);
+    try {
+      await wait(60);
+      await s.page.waitForFunction(() => !!document.querySelector('.cond-result, .cond .note--bad'), { timeout: 20000, polling: 50 });
+      timings[`j4: ${what}`] = Date.now() - t1;
+    } catch {
+      timings[`j4: ${what}`] = 'never (20 s)';
+    }
+  };
   await s.page.evaluate((side) => [...document.querySelectorAll('.cond .seg button')].find((b) => b.textContent.trim() === side)?.click(), w('Back side'));
-  await shot(s, 'condition-back-side-waiting', 900);
-  await timed(s, 'Live condition check of the back', () => s.page.evaluate(() => (window.__card = 'back')), () => !!document.querySelector('.cond-result'));
-  await shot(s, 'condition-back-live-result', 600);
-  await s.page.evaluate(() => (window.__card = 'none'));
-  const [chooser] = await Promise.all([s.page.waitForFileChooser({ timeout: 5000 }), s.press('Take a picture')]);
-  await shot(s, 'take-a-picture-camera-away', 300);
-  const t1 = Date.now();
-  await chooser.accept([backPhoto]);
-  try {
-    await s.page.waitForFunction(() => !!document.querySelector('.cond-result, .cond .note--bad'), { timeout: 20000, polling: 50 });
-    timings['j4: A taken picture is measured'] = Date.now() - t1;
-  } catch {
-    timings['j4: A taken picture is measured'] = 'never (20 s)';
-  }
-  await shot(s, 'picture-measured', 500);
+  await measured('A taken picture is measured', 0, process.env.BACK_PHOTO ?? backPhoto);
+  await shot(s, 'back-measured', 500);
+  if (!(await s.page.$('.cond-result'))) throw new Error('the back was not measured: ' + (await s.page.$eval('.cond .note', (el) => el.textContent)));
   await s.click('.cond-more summary');
   await s.page.evaluate(() => document.querySelector('.cond-more')?.scrollIntoView({ block: 'end' }));
-  await shot(s, 'picture-more-open', 500);
-  await s.press('Check another live');
-  await shot(s, 'check-another-live', 1500);
+  await shot(s, 'back-more-open', 500);
+  // The close look: whole, then zoomed in with a double tap.
+  await s.click('.cond-open');
+  await shot(s, 'close-look', 500);
+  const box = await s.page.$eval('.closelook-frame', (el) => el.getBoundingClientRect().toJSON());
+  await s.page.mouse.click(box.x + 60, box.y + 60, { count: 1 });
+  await s.page.mouse.click(box.x + 60, box.y + 60, { count: 1 });
+  await shot(s, 'close-look-zoomed', 500);
+  await s.back();
+  if (process.env.FRONT_PHOTO) {
+    await s.page.evaluate(() => document.querySelectorAll('.cond .seg button')[0].click());
+    await measured('A chosen picture is measured', 1, process.env.FRONT_PHOTO);
+    await shot(s, 'front-measured', 500);
+  }
   await s.page.evaluate(() => [...document.querySelectorAll('.live-mode button')][0].click());
   await shot(s, 'back-to-scan-list-kept', 900);
   await s.back();

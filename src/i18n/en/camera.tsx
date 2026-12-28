@@ -13,19 +13,6 @@ export const scan = {
     'point-at-code': 'Show the number at the bottom',
     done: 'Got it',
   },
-  /** The same for the condition check. */
-  conditionHints: {
-    'show-card': 'Put the whole card in view',
-    'move-closer': 'A little closer',
-    'too-close': 'Too close: show all four corners',
-    tilted: 'Hold the phone flat above it',
-    'hold-still': 'Hold still',
-    'too-blurry': 'Blurry: move back a little',
-    'too-dark': 'More light',
-    glare: 'Tilt it: light is reflecting',
-    measuring: 'Measuring',
-    done: 'Done',
-  },
   title: 'Live scan',
   modeLabel: 'What the camera does',
   scanMode: 'Scan',
@@ -38,16 +25,15 @@ export const scan = {
   sideBack: 'Back',
   takePicture: 'Take a picture',
   measuring: 'Measuring',
-  restingHint: 'Take the picture from straight above. It is measured here when you come back.',
-  missed: 'No card found in that picture. Lay it flat on a dark plain surface and take it from straight above, with the whole card in view.',
-  advice: (side: 'front' | 'back', pictures: number) => `Lay the card on a table, out of its sleeve, on a dark plain surface. Hold the phone flat above it and keep still: it takes ${pictures} pictures by itself once all five above are ticked. ${side === 'back' ? 'The back shows centring and edge wear.' : 'The front shows centring only.'}`,
-  /** What a picture needs, ticked off under the camera as each comes right. */
-  checksLabel: 'What the picture needs',
-  checks: { whole: 'Whole card', flat: 'Flat above', still: 'Still', sharp: 'Sharp', light: 'Good light' },
-  /** Over the camera and beside the ticks while the pictures are being taken. */
-  pictureOf: (n: number, of: number) => `Picture ${n} of ${of}`,
-  checkAnother: 'Check another live',
-  backToLive: 'Back to the live camera',
+  takeAnother: 'Take another',
+  choosePicture: 'Choose a picture',
+  missed: 'No card found in that picture. Lay it flat and take it from straight above, with all four corners in view.',
+  unreadable: "That picture couldn't be opened. Try taking it again, or choose another.",
+  /** Before the first picture: how to take one that measures well, a short line each. */
+  howToTitle: (side: 'front' | 'back') => `Take a picture of the ${side}`,
+  howTo: ['Card out of its sleeve, flat on a dark surface', 'From straight above, all four corners in view', 'Card filling most of the picture, in focus', 'No light reflecting on it'],
+  looksFor: (side: 'front' | 'back') =>
+    side === 'back' ? 'Measures centring and looks for whitening and white dots on the whole back.' : 'Measures centring and looks for whitening and white dots in the border. Silver and white borders hide them: check the back too.',
   isItThis: 'Is it this one?',
   whichPrinting: 'Which printing is it?',
   whichOne: 'Which one is it?',
@@ -55,9 +41,6 @@ export const scan = {
   noneOfThese: 'None of these',
   scanned: (n: number) => `Scanned ${n} ${n === 1 ? 'card' : 'cards'}`,
   privacy: 'Nothing is sent anywhere: the card is recognised on this device. New and experimental, so check what it finds.',
-  /** The small line over a result: which side, and what it was measured from. */
-  from: (side: 'front' | 'back', how: 'live' | 'still' | 'photo', pictures: number) =>
-    `${side === 'back' ? 'Back' : 'Front'} · from ${how === 'photo' ? 'your picture' : how === 'still' ? 'a full-size photo it took' : pictures > 1 ? `${pictures} live pictures` : 'the live camera'}`,
   wellCentred: 'Well centred',
   edgesClean: 'Edges look clean',
   leftRight: 'Left / right',
@@ -66,6 +49,19 @@ export const scan = {
   notRead: 'not read',
   /** Under the figures: how far to trust them ("Fair reading: soft picture") and by how much they may be out. */
   trust: (note: string, plusMinus: number) => `${note} · ±${plusMinus}`,
+  /** Two lines beside the picture: whitening at the edges and corners, and white dots. */
+  edges: 'Edges and corners',
+  edgeWords: (is: 'unread' | 'clean' | 'partly' | 'light' | 'heavy') => ({ unread: 'not read', clean: 'No whitening', partly: 'No whitening where it could be read', light: 'A little whitening', heavy: 'Clear whitening' })[is],
+  dots: 'White dots',
+  dotWords: (n: number, area: 'whole' | 'border') => (n === 0 ? (area === 'whole' ? 'None found' : 'None found in the border') : `${n} found`),
+  /** The examined picture opened large. */
+  openPicture: 'Open the picture large',
+  closeLook: 'The examined picture',
+  keyBorder: 'Border line found',
+  keyWear: 'Whitening or dot',
+  zoomHint: 'Pinch or double tap to zoom',
+  hideLines: 'Hide lines',
+  showLines: 'Show lines',
   refocus: 'Tap the picture to focus again',
   compared: 'Compared with the check before',
   /** The two checks' names, handed to the library for its comparison sentences. */

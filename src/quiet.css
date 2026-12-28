@@ -3901,7 +3901,7 @@ main.people .person-cards img {
   font-size: 13.5px;
 }
 
-/* The live picture steps aside while a taken photo is measured or shown. */
+/* The live picture steps aside for the condition check, which works from a taken photo. */
 .live-view[hidden] {
   display: none;
 }
@@ -3957,11 +3957,6 @@ details[open] > summary .when-shut {
   .dialog {
     max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
-}
-/* Round three. A condition check leaves room under a smaller camera for the result and the way to
-   check another, without scrolling. */
-.live:has(.cond) .live-view {
-  width: min(100%, 520px, 31vh);
 }
 .cond-note {
   grid-column: 1 / -1;
@@ -4902,37 +4897,139 @@ details[open] > summary .when-shut {
   text-decoration-color: currentColor;
 }
 
-/* Guided condition check (scanner 0.5): what a picture needs, ticked off under the camera. Plain words in a
-   row, no boxes; a tick and the good colour where a thing is right. */
-.cond-checks {
+/* Condition from a picture (owner, 28 Dec 2026): how to take it, what was found, and the examined picture
+   opened large with the lines and rings on it. */
+.cond-how-to h2 {
+  margin: 4px 0 8px;
+  font-size: 18px;
+}
+.cond-how-to ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+.cond-take {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 0;
+  gap: 10px;
+}
+.cond-take .btn {
+  flex: 1 1 150px;
+  justify-content: center;
+}
+.cond-open {
+  position: relative;
+  display: block;
   padding: 0;
-  list-style: none;
-  color: var(--muted);
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.cond-open .cond-pic {
+  display: block;
+}
+.cond-open-mark {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(11, 13, 18, 0.72);
+  color: #fff;
+}
+.cond-open-mark svg {
+  width: 15px;
+  height: 15px;
+}
+.cond-found {
+  display: grid;
+  gap: 6px;
+  margin: 0;
   font-size: 14px;
 }
-.cond-checks li {
-  display: inline-flex;
+.cond-found dt {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cond-found dd {
+  margin: 0;
+}
+.closelook {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: max(64px, calc(env(safe-area-inset-top) + 56px)) 12px max(14px, env(safe-area-inset-bottom));
+}
+.closelook-frame {
+  overflow: hidden;
+  width: min(100%, calc((100dvh - 150px) * 5 / 7));
+  aspect-ratio: 5 / 7;
+  border-radius: 8px;
+  background: #000;
+  cursor: grab;
+  touch-action: none;
+}
+.closelook-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+.closelook-card canvas,
+.closelook-card svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Line widths stay thin however far it is zoomed. */
+.closelook-card svg * {
+  fill: none;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.closelook-card .border {
+  stroke: #5ee08a;
+}
+.closelook-card .border.rough {
+  stroke: #f2c14e;
+  stroke-dasharray: 7 5;
+}
+.closelook-card .wear {
+  stroke: #ff5252;
+}
+.closelook-foot {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  transition: color 0.15s;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(100%, 620px);
 }
-.cond-checks li i {
-  width: 6px;
-  height: 6px;
-  margin: 0 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.5;
+.closelook-foot p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 13px;
 }
-.cond-checks li.ok {
-  color: var(--good);
+.closelook-foot .btn {
+  flex: none;
 }
-.cond-checks .cond-count {
-  margin-left: auto;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+.key::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  margin-right: 6px;
+  border-top: 2px solid #35b566;
+  vertical-align: 4px;
+}
+.key--rough::before {
+  border-top-style: dashed;
+  border-color: #d9a21b;
+}
+.key--wear::before {
+  border-color: #ff5252;
 }

@@ -16,6 +16,8 @@ const SAID: Record<string, string> = {
   "The card's own edge could not be told from the surface behind it, so no centring is given. Put it on a surface that contrasts with the card.": '卡牌的边缘和背景分不出来，所以不给出居中度。换个与卡牌反差大的表面。',
   'No border line could be made out on this front, so no centring is given. If its border is dark, or the same shade as the frame inside it, there is nothing to measure here: the back always has a border.': '这张正面找不到边框线，所以不给出居中度。如果边框是深色的，或者和里面的图框颜色相近，这里就没有可测的线：背面一定有边框。',
   'The border could not be made out in this picture, so no centring is given. More light and a darker plain surface help.': '这张照片里边框看不清，所以不给出居中度。补点光，换个深一些的纯色表面会好些。',
+  'Whitening was not read on this front: it does not show on a silver or white border, or the edges were not clear.': '这张正面没有判读白边：银色或白色边框上看不出来，或者边缘不够清楚。',
+  'Dots are easiest to find in the dark blue; on the pale swirls a white one hardly shows.': '深蓝色区域的白点最容易找到；浅色漩涡上的白点几乎看不出来。',
   // How far to trust a reading, in one line.
   'Good reading': '读数可靠',
   'Card edge lost against the surface behind it': '卡牌边缘和背景分不出来',
@@ -23,7 +25,7 @@ const SAID: Record<string, string> = {
   'Border not clear: more light, darker surface': '边框不清楚：补点光，换深色表面',
   // What limits a reading.
   'The card lies on its side in the picture. Which end is its top is a guess, so left and right, and top and bottom, may be the other way round.': '照片里卡是横着放的。哪头是上只能猜，所以左右和上下可能是反的。',
-  'The card is small in the picture, so each pixel counts for more. A still photo of it gives truer figures than the live view.': '卡在照片里比较小，每个像素的影响更大。拍一张照片比实时画面测得更准。',
+  'The card is small in the picture, so each pixel counts for more. Fill more of the picture with it, all four corners in view.': '卡在照片里比较小，每个像素的影响更大。让卡占满画面多一些，四个角都要入镜。',
   'The card looks tilted in the picture. Square-on from above gives truer figures.': '照片里卡看起来是斜的。从正上方正对着拍，数值更准。',
   "The border is the colour of the surface behind the card. That is either a sleeve's clear edge or a pale border on a pale surface, and the picture cannot say which. Out of any sleeve, on a dark surface, settles it.": '边框和卡牌后面的表面颜色一样。这可能是卡套的透明边，也可能是浅色边框放在浅色表面上，照片分不出来。取出卡套，放在深色表面上再测就清楚了。',
   'This may be in a sleeve or top-loader, or the border lines found are not the right ones. Out of the sleeve, on a plain surface, gives figures to lean on.': '可能套着卡套或卡夹，也可能找到的边框线不对。取出卡套，放在纯色表面上，数值才可靠。',
@@ -115,6 +117,7 @@ function verdictCore(part: string): string | null {
   if (/^looks about centred$/i.test(part)) return '看起来大致居中';
   if ((m = /^(slightly )?off-centre: shifted (left|right|up|down)$/i.exec(part))) return `印刷${m[1] ? '略' : ''}偏${WAY[m[2]!.toLowerCase()]}`;
   if ((m = /^(light )?(edge and corner|corner|edge) wear$/i.exec(part))) return `${m[1] ? '轻微' : ''}${WEAR[m[2]!.toLowerCase()]}磨损`;
+  if ((m = /^(\d+) white dots?$/i.exec(part))) return `${m[1]} 处白点`;
   if (/^edges could not be read$/i.test(part)) return '边缘无法判读';
   if ((m = /^no edge wear found(?: \((\d+) of 8 unread\))?$/i.exec(part))) return `边缘未见磨损${m[1] ? `（8 处中 ${m[1]} 处未能判读）` : ''}`;
   if (/^centring not measured$/i.test(part)) return '居中度未测量';
@@ -145,6 +148,9 @@ function said(english: string): string {
   if ((m = /^The picture sits (higher|lower|further left|further right) than this set draws it\.$/.exec(english))) return `图案比该系列的设计偏${WAY[m[1]!]}。`;
   if ((m = /^The picture sits towards the (top|bottom|left|right): the \1 border is the thin one\.$/.exec(english))) return `图案偏${WAY[m[1]!]}：${WAY[m[1]!]}边框较窄。`;
   if ((m = /^This (front|back) has no plain border, so its centring cannot be measured here\.( The back always has one\.)?$/.exec(english))) return `这张卡的${m[1] === 'front' ? '正面' : '背面'}没有纯色边框，无法测量居中度。${m[2] ? '背面一定有边框。' : ''}`;
+  if ((m = /^(\d+) white dots? found( in the border)?, ringed on the picture\. Check by eye: dust looks the same\.$/.exec(english))) return `${m[2] ? '边框上' : ''}发现 ${m[1]} 处白点，已在照片上圈出。请自己再看一眼：灰尘看起来也一样。`;
+  if ((m = /^No white dots found( in the border)?\.$/.exec(english))) return `${m[1] ? '边框上' : ''}没有发现白点。`;
+  if ((m = /^Reflected light hid (\d+)% of (this side|the border), so dots there would be missed\.$/.exec(english))) return `反光遮住了${m[2] === 'the border' ? '边框' : '这一面'}的 ${m[1]}%，那里的白点可能会漏掉。`;
   if ((m = /^Clear whitening: (.+)\.$/.exec(english))) return `明显白边：${places(m[1]!)}。`;
   if ((m = /^A little whitening: (.+)\.$/.exec(english))) return `轻微白边：${places(m[1]!)}。`;
   if ((m = /^Could not be read \(glare, a pale surface behind, or an unclear edge\): (.+)\.$/.exec(english))) return `无法判读（反光、背景太浅或边缘不清）：${places(m[1]!)}。`;
@@ -170,18 +176,6 @@ export const scan: Words['scan'] = {
     'point-at-code': '对准底部的编号',
     done: '识别成功',
   },
-  conditionHints: {
-    'show-card': '让整张卡都在画面里',
-    'move-closer': '再近一点',
-    'too-close': '太近了：四个角都要拍到',
-    tilted: '手机放平，对着卡的正上方',
-    'hold-still': '拿稳别动',
-    'too-blurry': '模糊：拿远一点',
-    'too-dark': '光线不足',
-    glare: '有反光：倾斜一下',
-    measuring: '测量中',
-    done: '完成',
-  },
   title: '实时扫描',
   modeLabel: '相机用途',
   scanMode: '扫描',
@@ -194,14 +188,13 @@ export const scan: Words['scan'] = {
   sideBack: '背面',
   takePicture: '拍照',
   measuring: '测量中',
-  restingHint: '从正上方拍照。拍完回到这里就会测量。',
-  missed: '照片里没找到卡。把卡平放在深色的纯色表面上，从正上方拍，整张卡都要拍进去。',
-  advice: (side, pictures) => `把卡从卡套里取出，平放在桌上深色的纯色表面上。手机放平对着卡的正上方，拿稳：上面五项都打勾后会自动拍 ${pictures} 张。${side === 'back' ? '背面可测居中度和边缘磨损。' : '正面只测居中度。'}`,
-  checksLabel: '照片需要满足的条件',
-  checks: { whole: '整张卡', flat: '正上方', still: '稳定', sharp: '清晰', light: '光线好' },
-  pictureOf: (n, of) => `第 ${n} 张，共 ${of} 张`,
-  checkAnother: '用相机再测一张',
-  backToLive: '回到实时相机',
+  takeAnother: '再拍一张',
+  choosePicture: '选择照片',
+  missed: '照片里没找到卡。把卡平放，从正上方拍，四个角都要拍进去。',
+  unreadable: '这张照片打不开。请重新拍一张，或选择另一张。',
+  howToTitle: (side) => `拍一张${side === 'back' ? '背面' : '正面'}照片`,
+  howTo: ['取出卡套，平放在深色表面上', '从正上方拍，四个角都要入镜', '卡占满画面大部分，对好焦', '卡面不要有反光'],
+  looksFor: (side) => (side === 'back' ? '测量居中度，并检查整个背面的白边和白点。' : '测量居中度，并检查边框上的白边和白点。银色和白色边框看不出来：请再查一下背面。'),
   isItThis: '是这张吗？',
   whichPrinting: '是哪个版本？',
   whichOne: '是哪一张？',
@@ -209,13 +202,23 @@ export const scan: Words['scan'] = {
   noneOfThese: '都不是',
   scanned: (n) => `已扫描 ${n} 张卡`,
   privacy: '不会上传任何内容：卡牌在本设备上识别。新功能，还在试验，结果请自行核对。',
-  from: (side, how, pictures) => `${side === 'back' ? '背面' : '正面'} · ${how === 'photo' ? '照片测量' : how === 'still' ? '自动拍的全尺寸照片测量' : pictures > 1 ? `${pictures} 张实时画面测量` : '实时相机测量'}`,
   wellCentred: '居中良好',
   edgesClean: '边缘干净',
   leftRight: '左 / 右',
   topBottom: '上 / 下',
   notRead: '未读出',
   trust: (note, plusMinus) => `${note} · ±${plusMinus}`,
+  edges: '边缘和卡角',
+  edgeWords: (is) => ({ unread: '未读出', clean: '没有白边', partly: '能判读的部分没有白边', light: '轻微白边', heavy: '明显白边' })[is],
+  dots: '白点',
+  dotWords: (n, area) => (n === 0 ? (area === 'whole' ? '未发现' : '边框上未发现') : `发现 ${n} 处`),
+  openPicture: '放大查看照片',
+  closeLook: '检查过的照片',
+  keyBorder: '找到的边框线',
+  keyWear: '白边或白点',
+  zoomHint: '双指或双击放大',
+  hideLines: '隐藏线条',
+  showLines: '显示线条',
   refocus: '轻点画面重新对焦',
   compared: '与上一次检查相比',
   theOneBefore: '上一张',
