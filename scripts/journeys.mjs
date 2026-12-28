@@ -328,8 +328,8 @@ await journey('j4', 'The camera', async ({ shot, timed }) => {
   await measured('A taken picture is measured', 0, process.env.BACK_PHOTO ?? backPhoto);
   await shot(s, 'back-measured', 500);
   if (!(await s.page.$('.cond-result'))) throw new Error('the back was not measured: ' + (await s.page.$eval('.cond .note', (el) => el.textContent)));
-  await s.click('.cond-more summary');
-  await s.page.evaluate(() => document.querySelector('.cond-more')?.scrollIntoView({ block: 'end' }));
+  await s.page.evaluate(() => document.querySelectorAll('.cond-row summary').forEach((el) => el.click()));
+  await s.page.evaluate(() => document.querySelector('.live-body').scrollTo(0, 99999));
   await shot(s, 'back-more-open', 500);
   // The close look: whole, then zoomed in with a double tap.
   await s.click('.cond-open');

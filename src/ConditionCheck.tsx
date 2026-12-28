@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent as Press } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react';
 import { centringWords, checkCondition, compareCondition, drawCondition, loadCardNet, warpQuad, type CardNet, type ConditionReport, type Rgba } from 'card-scanner';
 import { goBack, useBackLayer } from './back.ts';
+import { gradeOf, LETTERS, letterOf, partOf, wholeCard, type Grade, type Letter, type Part } from './grade.ts';
 import { t } from './i18n/index.ts';
 import { Icon } from './Icon.tsx';
 import { Loader } from './Loading.tsx';
@@ -59,6 +60,8 @@ export function ConditionCheck() {
   const camera = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const shown = checks[side];
+  const grades = { front: checks.front && gradeOf(checks.front.now), back: checks.back && gradeOf(checks.back.now) };
+  const card = grades.front && grades.back ? wholeCard(grades.front, grades.back) : null;
 
   // Fetched ahead, so the first picture isn't kept waiting for them.
   useEffect(() => void (cardFinder(), back()), []);
@@ -93,9 +96,16 @@ export function ConditionCheck() {
           {(['front', 'back'] as const).map((s) => (
             <button key={s} className={side === s ? 'on' : ''} aria-pressed={side === s} disabled={measuring} onClick={() => pick(s)}>
               {s === 'front' ? t.scan.sideFront : t.scan.sideBack}
+              {grades[s]?.letter && <b className={`grade-ink grade-ink--${grades[s]!.letter}`}>{grades[s]!.letter}</b>}
             </button>
           ))}
         </div>
+        {/* Both sides checked: the card as a whole, on one line. */}
+        {card && !measuring && (
+          <p className="cond-whole">
+            {t.scan.wholeCard} <b className={`grade-ink grade-ink--${card.letter}`}>{card.letter}</b> <span>{card.rough ? t.scan.about(card.score) : card.score}</span>
+          </p>
+        )}
       </div>
       {measuring ? (
         <Loader label={t.scan.measuring} />
@@ -104,7 +114,7 @@ export function ConditionCheck() {
           {missed === 'no-card' ? t.scan.missed : t.scan.unreadable}
         </p>
       ) : shown ? (
-        <Result report={shown.now} before={shown.before} />
+        <Result report={shown.now} grade={grades[side]!} before={shown.before} />
       ) : (
         <div className="cond-how-to">
           <h2>{t.scan.howToTitle(side)}</h2>
@@ -131,11 +141,11 @@ export function ConditionCheck() {
 }
 
 /**
- * One check: the straightened card with the border lines found on it (tap it for the close look), one line of
- * verdict and the centring as collectors write it. The rest is behind "More". These are our own rough figures
- * from one picture, not a grading company's.
+ * One check. At a glance: the card (tap it for the close look), one letter and its score out of 100. Under it the
+ * three things that make the score, each a row with its own figure and bar that opens to the reasons. The scale
+ * is ours (grade.ts), from one picture; it says so where the letters are explained.
  */
-function Result({ report, before }: { report: Check; before: Check | null }) {
+function Result({ report, grade, before }: { report: Check; grade: Grade; before: Check | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [close, setClose] = useState(false);
   useEffect(() => {
@@ -143,66 +153,110 @@ function Result({ report, before }: { report: Check; before: Check | null }) {
   }, [report]);
   const words = report.centering.measurable ? centringWords(report.centering) : null;
   const versus = before ? compareCondition(before, report, [t.scan.theOneBefore, t.scan.thisOne]) : null;
-  const { grade } = report;
-  // "Looks clean" is said of what was read: the centring alone on a front whose border hides whitening, the edges otherwise.
-  const headline = /^looks clean$/i.test(grade.headline) ? (report.wear ? t.scan.edgesClean : t.scan.wellCentred) : t.scan.said(grade.headline);
+  const scored = (Object.entries(grade.parts) as [Part, number | null][]).filter(([, v]) => v !== null) as [Part, number][];
+  const weakest = [...scored].sort((a, b) => a[1] - b[1])[0];
+  const reasons = (part: Part | null) => [...report.grade.reasons, ...report.notes].filter((line) => partOf(line) === part);
+  const figures: Record<Part, string> = {
+    centring: words ? [words.leftRight, words.topBottom].filter(Boolean).join(' · ') : t.scan.notRead,
+    edges: t.scan.edgeWords(edgeState(report)),
+    dots: report.marks ? t.scan.dotWords(report.marks.dots.length, report.marks.area) : t.scan.notRead,
+  };
+  const about = [...reasons(null), report.surface.advice];
   return (
     <div className="cond-result">
       {close && <CloseLook report={report} onClose={() => setClose(false)} />}
-      <button className="cond-open" onClick={() => setClose(true)} aria-label={t.scan.openPicture}>
-        <canvas ref={canvas} className="cond-pic" aria-hidden />
-        <span className="cond-open-mark" aria-hidden>
-          <Icon name="expand" />
-        </span>
-      </button>
-      <div className="cond-words">
-        <strong>{headline}</strong>
-        {words ? (
-          <dl className="cond-ratios">
-            <div>
-              <dt>{t.scan.leftRight}</dt>
-              <dd className={words.leftRight ? '' : 'unread'}>{words.leftRight ?? t.scan.notRead}</dd>
-            </div>
-            <div>
-              <dt>{t.scan.topBottom}</dt>
-              <dd className={words.topBottom ? '' : 'unread'}>{words.topBottom ?? t.scan.notRead}</dd>
-            </div>
-          </dl>
+      <div className="cond-top">
+        <button className="cond-open" onClick={() => setClose(true)} aria-label={t.scan.openPicture}>
+          <canvas ref={canvas} className="cond-pic" aria-hidden />
+          <span className="cond-open-mark" aria-hidden>
+            <Icon name="expand" />
+          </span>
+        </button>
+        {grade.letter ? (
+          <div className="cond-grade">
+            <p className="cond-letter" aria-label={t.scan.gradeLabel(grade.letter, grade.score!)}>
+              <b className={`grade-ink grade-ink--${grade.letter}`}>{grade.letter}</b>
+              <span>
+                <strong>{grade.rough ? t.scan.about(grade.score!) : grade.score}</strong> / 100
+              </span>
+            </p>
+            <p className="cond-verdict">{t.scan.letterWords(grade.letter)}</p>
+            <p className="hint">{weakest && weakest[1] < 95 ? t.scan.weakest(t.scan.parts[weakest[0]]) : grade.held ? t.scan.needsAll : scored.length < 3 ? t.scan.fromParts(scored.length) : t.scan.nothingFound}</p>
+            {grade.rough && <p className="cond-rough">{t.scan.roughScore}</p>}
+          </div>
         ) : (
-          <p className="hint">{t.scan.said(report.centering.trustNote)}</p>
-        )}
-        {words && <p className="cond-trust">{t.scan.trust(t.scan.said(report.centering.trustNote), Math.max(1, Math.round(report.centering.plusMinus)))}</p>}
-        <dl className="cond-found">
-          <div>
-            <dt>{t.scan.edges}</dt>
-            <dd>{t.scan.edgeWords(edgeState(report))}</dd>
+          <div className="cond-grade">
+            <p className="cond-verdict">{t.scan.noScore}</p>
+            <p className="hint">{t.scan.said(report.centering.trustNote)}</p>
           </div>
-          <div>
-            <dt>{t.scan.dots}</dt>
-            <dd>{report.marks ? t.scan.dotWords(report.marks.dots.length, report.marks.area) : t.scan.notRead}</dd>
-          </div>
-        </dl>
-        {versus && (
-          <p className="cond-versus">
-            <small>{t.scan.compared}</small>
-            {t.scan.said(versus.headline)}
-          </p>
         )}
       </div>
-      {/* What limits this reading is said outright, not kept behind "More". */}
-      {report.notes.length > 0 && <p className="cond-note">{t.scan.said(report.notes[0]!)}</p>}
-      <details className="cond-more">
-        <summary>{t.scan.more}</summary>
-        <ul>
-          {grade.centering != null && <li>{t.scan.centringScore(grade.centering)}</li>}
-          {grade.wear != null && <li>{t.scan.wearScore(grade.wear)}</li>}
-          {[...grade.reasons, ...(versus?.reasons ?? []), ...report.notes.slice(1), report.surface.advice].map((line, i) => (
-            <li key={i}>{t.scan.said(line)}</li>
-          ))}
-          <li>{t.scan.ownScale}</li>
-        </ul>
-      </details>
+      <div className="cond-parts">
+        {(['centring', 'edges', 'dots'] as const).map((part) => (
+          <PartRow key={part} name={t.scan.parts[part]} figure={figures[part]} score={grade.parts[part]}>
+            {part === 'centring' && words && (
+              <p>
+                {t.scan.leftRight} <b>{words.leftRight ?? t.scan.notRead}</b> · {t.scan.topBottom} <b>{words.topBottom ?? t.scan.notRead}</b> · {t.scan.trust(t.scan.said(report.centering.trustNote), Math.max(1, Math.round(report.centering.plusMinus)))}
+              </p>
+            )}
+            {part === 'centring' && <p>{t.scan.centringMeans}</p>}
+            {reasons(part).map((line) => (
+              <p key={line}>{t.scan.said(line)}</p>
+            ))}
+            {part === 'dots' && !report.marks && <p>{t.scan.dotsUnread(report.side)}</p>}
+          </PartRow>
+        ))}
+        {versus && (
+          <details className="cond-row">
+            <summary>
+              <span className="cond-row-name">{t.scan.compared}</span>
+              <span className="cond-row-figure">{t.scan.said(versus.headline)}</span>
+            </summary>
+            <div className="cond-row-more">
+              {versus.reasons.map((line) => (
+                <p key={line}>{t.scan.said(line)}</p>
+              ))}
+            </div>
+          </details>
+        )}
+        <details className="cond-row">
+          <summary>
+            <span className="cond-row-name">{t.scan.aboutScore}</span>
+          </summary>
+          <div className="cond-row-more">
+            <ul className="cond-scale">
+              {LETTERS.map(([letter, least]) => (
+                <li key={letter} className={letter === grade.letter ? 'on' : ''}>
+                  <b className={`grade-ink grade-ink--${letter}`}>{letter}</b> <span>{least ? `${least}+` : t.scan.below(LETTERS[LETTERS.length - 2]![1])}</span> {t.scan.letterWords(letter)}
+                </li>
+              ))}
+            </ul>
+            <p>{t.scan.ownScale}</p>
+            {about.map((line) => (
+              <p key={line}>{t.scan.said(line)}</p>
+            ))}
+          </div>
+        </details>
+      </div>
     </div>
+  );
+}
+
+/** One of the three things scored: its name, what was found, a bar and its score; opens to the reasons. */
+function PartRow({ name, figure, score, children }: { name: string; figure: string; score: number | null; children: ReactNode }) {
+  const letter: Letter | null = score === null ? null : letterOf(score);
+  return (
+    <details className="cond-row">
+      <summary>
+        <span className="cond-row-name">{name}</span>
+        <span className="cond-row-score">{score ?? '–'}</span>
+        <span className="cond-row-figure">{figure}</span>
+        <span className={`cond-bar ${letter ? `grade-ink--${letter}` : ''}`} aria-hidden>
+          {score !== null && <i style={{ width: `${score}%` }} />}
+        </span>
+      </summary>
+      <div className="cond-row-more">{children}</div>
+    </details>
   );
 }
 

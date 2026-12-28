@@ -41,18 +41,32 @@ export const scan = {
   noneOfThese: 'None of these',
   scanned: (n: number) => `Scanned ${n} ${n === 1 ? 'card' : 'cards'}`,
   privacy: 'Nothing is sent anywhere: the card is recognised on this device. New and experimental, so check what it finds.',
-  wellCentred: 'Well centred',
-  edgesClean: 'Edges look clean',
   leftRight: 'Left / right',
   topBottom: 'Top / bottom',
   /** A direction the picture gave no figure for. */
   notRead: 'not read',
   /** Under the figures: how far to trust them ("Fair reading: soft picture") and by how much they may be out. */
   trust: (note: string, plusMinus: number) => `${note} · ±${plusMinus}`,
+  /** The score: one letter and a number out of 100 (grade.ts), and the three things that make it. */
+  parts: { centring: 'Centring', edges: 'Edges and corners', dots: 'White dots' },
+  gradeLabel: (letter: string, score: number) => `Grade ${letter}, ${score} out of 100`,
+  /** A score whose figures are only a rough guide. */
+  about: (score: number) => `~${score}`,
+  letterWords: (letter: 'S' | 'A' | 'B' | 'C' | 'D') => ({ S: 'Near perfect', A: 'Very good', B: 'Good, small flaws', C: 'Clear flaws', D: 'Heavy flaws' })[letter],
+  weakest: (part: string) => `Held back by: ${part.toLowerCase()}`,
+  nothingFound: 'No flaws found',
+  needsAll: 'No flaws in what could be read. An S needs all three checks.',
+  fromParts: (n: number) => `From ${n} of 3 checks: the rest could not be read`,
+  roughScore: 'Rough reading: another picture may score differently',
+  noScore: 'No score from this picture',
+  wholeCard: 'Whole card',
+  centringMeans: '50/50 is perfect. Up to 55/45 still counts as top centring.',
+  dotsUnread: (side: 'front' | 'back') => (side === 'front' ? 'White dots were not looked for: they do not show on a silver or white border, or the reading was too rough.' : 'White dots were not looked for: the reading was too rough or the picture too soft.'),
+  aboutScore: 'About this score',
+  below: (n: number) => `under ${n}`,
+  ownScale: "Our own scale, from one picture. The weakest part counts most. It is not a grading company's grade.",
   /** Two lines beside the picture: whitening at the edges and corners, and white dots. */
-  edges: 'Edges and corners',
   edgeWords: (is: 'unread' | 'clean' | 'partly' | 'light' | 'heavy') => ({ unread: 'not read', clean: 'No whitening', partly: 'No whitening where it could be read', light: 'A little whitening', heavy: 'Clear whitening' })[is],
-  dots: 'White dots',
   dotWords: (n: number, area: 'whole' | 'border') => (n === 0 ? (area === 'whole' ? 'None found' : 'None found in the border') : `${n} found`),
   /** The examined picture opened large. */
   openPicture: 'Open the picture large',
@@ -67,10 +81,6 @@ export const scan = {
   /** The two checks' names, handed to the library for its comparison sentences. */
   theOneBefore: 'The one before',
   thisOne: 'This one',
-  more: 'More',
-  centringScore: (n: number) => `Centring ${n} of 5`,
-  wearScore: (n: number) => `Edge and corner wear ${n} of 5`,
-  ownScale: "Our own rough scale from one camera picture, not a grading company's grade.",
   /** A sentence the card-scanner library wrote (verdicts, reasons, notes). It writes English, so here it passes through. */
   said: (english: string) => english,
 };
