@@ -158,7 +158,7 @@ function Result({ report, grade, before }: { report: Check; grade: Grade; before
   const reasons = (part: Part | null) => [...report.grade.reasons, ...report.notes].filter((line) => partOf(line) === part);
   const figures: Record<Part, string> = {
     centring: words ? [words.leftRight, words.topBottom].filter(Boolean).join(' · ') : t.scan.notRead,
-    edges: t.scan.edgeWords(edgeState(report)),
+    edges: edgeState(report) === 'unread' && report.side === 'back' ? t.scan.notRead : t.scan.edgeWords(edgeState(report)),
     dots: report.marks ? t.scan.dotWords(report.marks.dots.length, report.marks.area) : t.scan.notRead,
   };
   const about = [...reasons(null), report.surface.advice];
@@ -181,7 +181,7 @@ function Result({ report, grade, before }: { report: Check; grade: Grade; before
               </span>
             </p>
             <p className="cond-verdict">{t.scan.letterWords(grade.letter)}</p>
-            <p className="hint">{weakest && weakest[1] < 95 ? t.scan.weakest(t.scan.parts[weakest[0]]) : grade.held ? t.scan.needsAll : scored.length < 3 ? t.scan.fromParts(scored.length) : t.scan.nothingFound}</p>
+            <p className="hint">{weakest && weakest[1] < 95 ? t.scan.weakest(t.scan.parts[weakest[0]]) : grade.held && scored.length < 3 ? t.scan.needsAll : scored.length < 3 ? t.scan.fromParts(scored.length) : t.scan.nothingFound}</p>
             {grade.rough && <p className="cond-rough">{t.scan.roughScore}</p>}
           </div>
         ) : (

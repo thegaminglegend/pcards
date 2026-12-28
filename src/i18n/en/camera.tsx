@@ -66,7 +66,7 @@ export const scan = {
   below: (n: number) => `under ${n}`,
   ownScale: "Our own scale, from one picture. The weakest part counts most. It is not a grading company's grade.",
   /** Two lines beside the picture: whitening at the edges and corners, and white dots. */
-  edgeWords: (is: 'unread' | 'clean' | 'partly' | 'light' | 'heavy') => ({ unread: 'not read', clean: 'No whitening', partly: 'No whitening where it could be read', light: 'A little whitening', heavy: 'Clear whitening' })[is],
+  edgeWords: (is: 'unread' | 'clean' | 'partly' | 'light' | 'heavy') => ({ unread: 'not read here: check the back', clean: 'No whitening', partly: 'No whitening where it could be read', light: 'A little whitening', heavy: 'Clear whitening' })[is],
   dotWords: (n: number, area: 'whole' | 'border') => (n === 0 ? (area === 'whole' ? 'None found' : 'None found in the border') : `${n} found`),
   /** The examined picture opened large. */
   openPicture: 'Open the picture large',

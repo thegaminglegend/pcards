@@ -23,7 +23,7 @@
     "@fastify/static": "^11.0.0",
     "@radix-ui/react-select": "^2.5.1",
     "7zip-bin": "^5.2.0",
-    "card-scanner": "file:vendor/card-scanner-0.7.1.tgz",
+    "card-scanner": "file:vendor/card-scanner-0.7.2.tgz",
     "fastify": "^5.12.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -38,6 +38,10 @@ describe('the grade', () => {
     expect(made(60, 50, { wear: null }).held).toBe(false);
     expect(wholeCard(silver, made(50, 50))!.letter).toBe('S');
     expect(wholeCard(made(50, 50), made(50, 50, { marks: null }))!.letter).toBe('A');
+    // One side with a flaw, or read only roughly: no S for the card.
+    expect(wholeCard(silver, made(50, 50, { edges: { left: 'light' }, dots: 1 }))!.letter).toBe('A');
+    expect(made(50, 50, { trust: 'rough' })).toMatchObject({ letter: 'A', held: true });
+    expect(wholeCard(made(50, 50, { trust: 'rough' }), made(50, 50))!.letter).toBe('A');
   });
   it('says when it is rough, and joins two sides', () => {
     expect(made(50, 50, { trust: 'rough' }).rough).toBe(true);

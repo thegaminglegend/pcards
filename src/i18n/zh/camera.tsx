@@ -16,7 +16,7 @@ const SAID: Record<string, string> = {
   "The card's own edge could not be told from the surface behind it, so no centring is given. Put it on a surface that contrasts with the card.": '卡牌的边缘和背景分不出来，所以不给出居中度。换个与卡牌反差大的表面。',
   'No border line could be made out on this front, so no centring is given. If its border is dark, or the same shade as the frame inside it, there is nothing to measure here: the back always has a border.': '这张正面找不到边框线，所以不给出居中度。如果边框是深色的，或者和里面的图框颜色相近，这里就没有可测的线：背面一定有边框。',
   'The border could not be made out in this picture, so no centring is given. More light and a darker plain surface help.': '这张照片里边框看不清，所以不给出居中度。补点光，换个深一些的纯色表面会好些。',
-  'Whitening was not read on this front: it does not show on a silver or white border, or the edges were not clear.': '这张正面没有判读白边：银色或白色边框上看不出来，或者边缘不够清楚。',
+  'Whitening was not read on this front. It does not show on a silver or white border, nor where white print runs out to the edge. The back shows it best.': '这张正面没有判读白边：银色或白色边框上看不出来，白色图案一直印到卡边时也分不清。背面看得最清楚。',
   'Dots are easiest to find in the dark blue; on the pale swirls a white one hardly shows.': '深蓝色区域的白点最容易找到；浅色漩涡上的白点几乎看不出来。',
   // How far to trust a reading, in one line.
   'Good reading': '读数可靠',
@@ -222,7 +222,7 @@ export const scan: Words['scan'] = {
   aboutScore: '关于这个评分',
   below: (n) => `低于 ${n}`,
   ownScale: '这是我们自己的评分标准，只根据一张照片，最弱的一项影响最大。不是评级公司的评级。',
-  edgeWords: (is) => ({ unread: '未读出', clean: '没有白边', partly: '能判读的部分没有白边', light: '轻微白边', heavy: '明显白边' })[is],
+  edgeWords: (is) => ({ unread: '这里读不出：请看背面', clean: '没有白边', partly: '能判读的部分没有白边', light: '轻微白边', heavy: '明显白边' })[is],
   dotWords: (n, area) => (n === 0 ? (area === 'whole' ? '未发现' : '边框上未发现') : `发现 ${n} 处`),
   openPicture: '放大查看照片',
   closeLook: '检查过的照片',

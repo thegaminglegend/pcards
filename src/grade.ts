@@ -16,7 +16,7 @@ export interface Grade {
   /** 0 to 100, or null when nothing could be scored. */
   score: number | null;
   letter: Letter | null;
-  /** An S was held back to an A because something was not read: near perfect has to be seen, not assumed. */
+  /** An S was held back to an A because something was not read, or only roughly: near perfect has to be seen, not assumed. */
   held: boolean;
   /** What was read, scored without that. */
   read: number | null;
@@ -54,17 +54,19 @@ export function gradeOf(r: Measured): Grade {
     dots: r.marks && (r.marks.dots.length || r.marks.read >= 0.6) ? (r.marks.dots.length ? Math.max(40, 98 - 5 * r.marks.dots.length) : 100) : null,
   };
   const scored = Object.values(parts).filter((p) => p !== null);
-  const read = scored.length ? together(scored) : null, held = read !== null && read >= S && scored.length < 3, score = held ? S - 1 : read;
-  return { held, read, score, letter: score === null ? null : letterOf(score), rough: parts.centring !== null && r.centering.trust === 'rough', parts };
+  const rough = parts.centring !== null && r.centering.trust === 'rough';
+  const read = scored.length ? together(scored) : null, held = read !== null && read >= S && (scored.length < 3 || rough), score = held ? S - 1 : read;
+  return { held, read, score, letter: score === null ? null : letterOf(score), rough, parts };
 }
 
 /**
  * Both sides as one card. Whitening and dots hide on a silver or white front and show on every back, so an S needs
- * both sides' centring and the back read in full, not the front's edges too.
+ * both sides' centring and the back read in full, not the front's edges too. (And both sides that good: two A sides
+ * never make an S.)
  */
 export function wholeCard(front: Grade, back: Grade): { score: number; letter: Letter; rough: boolean } | null {
   if (front.score === null || back.score === null) return null;
-  const seen = front.parts.centring !== null && Object.values(back.parts).every((p) => p !== null);
+  const seen = Math.min(front.read!, back.read!) >= S && !front.rough && !back.rough && front.parts.centring !== null && Object.values(back.parts).every((p) => p !== null);
   const score = Math.min(together([front.read!, back.read!]), seen ? 100 : S - 1);
   return { score, letter: letterOf(score), rough: front.rough || back.rough };
 }
