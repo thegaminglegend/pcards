@@ -149,7 +149,7 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
         {!checking && found.length === 0 && !choice && status !== 'loading' && !scan.error && <p className="hint">{t.scan.privacy}</p>}
       </div>
       {/* The price check belongs to scanning; over a condition check it only covered the result. */}
-      {!checking && <TallyBar />}
+      {!checking && <TallyBar onBinder={(ids) => ids.forEach((id) => changed(id, 'binder'))} />}
     </div>
   );
 }

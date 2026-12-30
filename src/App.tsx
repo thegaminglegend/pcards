@@ -1,7 +1,7 @@
 import { Loader, Placeholders } from './Loading.tsx';
 import { TallyBar } from './Tally.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onFindArtist } from './artist.ts';
+import { onFindFrom, type FindFrom } from './findFrom.ts';
 import { Icon } from './Icon.tsx';
 import type { ListName, Status, WishCard } from '../shared/types.ts';
 import { AddCard, ScanButton } from './AddCard.tsx';
@@ -19,7 +19,9 @@ import { AdminPage, You } from './You.tsx';
 import { Pick } from './Pick.tsx';
 import { SearchBox } from './SearchBox.tsx';
 import { Settings } from './Settings.tsx';
-import { Tour, tourSeen } from './Tour.tsx';
+import { pendingJoin } from './join.ts';
+import { matchTour, Tour, tourSeen } from './Tour.tsx';
+import { DIM, useDim } from './theme.ts';
 import { t } from './i18n/index.ts';
 import { ToTop } from './ToTop.tsx';
 
@@ -79,8 +81,11 @@ export function App() {
   const [menu, setMenu] = useState(false);
   // Sign out asks once more, so a slip of the thumb doesn't sign anyone out.
   const [leaving, setLeaving] = useState(false);
+  useDim(DIM.veil, leaving);
   // The welcome tour: once, for someone whose lists are still empty, when nothing else is open over the lists.
   const [tour, setTour] = useState(false);
+  // An invite waiting for an answer comes first: the tour used to open on top of it for a new account.
+  const [invited, setInvited] = useState(() => !!pendingJoin());
   // You: profile, people and account. Only where people sign in; the top bar then shows your picture.
   const [you, setYou] = useState(false);
   const [tab, setTab] = useState(() => saved<ListName>('tab', 'wish'));
@@ -106,15 +111,15 @@ export function App() {
   const [sort, setSort] = useState<Sort>('added');
   const [filter, setFilter] = useState<Filter>('all');
   const [find, setFind] = useState('');
-  // An artist's name tapped on a card's page opens the find screen on everything they drew (the find screen answers itself when it is already open).
-  const [artistFirst, setArtistFirst] = useState<string | null>(null);
+  // An artist, an expansion or a Pokémon's name tapped on a card's page opens the find screen on its cards (the find screen answers itself when it is already open).
+  const [findFirst, setFindFirst] = useState<FindFrom | null>(null);
   const addingNow = useRef(false);
   addingNow.current = adding;
   useEffect(
     () =>
-      onFindArtist((name) => {
+      onFindFrom((what) => {
         if (addingNow.current) return;
-        setArtistFirst(name);
+        setFindFirst(what);
         setAdding(true);
       }),
     [],
@@ -198,11 +203,13 @@ export function App() {
   };
 
   const fresh = cards != null && cards.length === 0 && !adding && !you && !settings && !open && side === '' && !packs;
+  // Before the check below, which reads what this leaves on the device.
+  useEffect(() => matchTour(session.me), [session.me]);
   useEffect(() => {
-    if (!fresh || tourSeen() || location.hash.startsWith('#join=')) return;
+    if (!fresh || tourSeen() || invited) return;
     const timer = setTimeout(() => setTour(true), 600);
     return () => clearTimeout(timer);
-  }, [fresh]);
+  }, [fresh, invited]);
   // Settings can ask for it again.
   useEffect(() => {
     const again = () => (setSettings(false), setYou(false), setTour(true));
@@ -358,19 +365,19 @@ export function App() {
         <ToTop />
       </div>
       {/* The price check's running total, once a card on a shelf has been tagged (the tag on each tile). */}
-      {side === '' && <TallyBar />}
+      {side === '' && <TallyBar onBinder={load} />}
       <footer className="foot">{t.app.foot}</footer>
 
       {open && <Detail id={open} around={around} onGo={setOpen} onClose={() => setOpen(null)} onChanged={load} />}
       {adding && (
         <AddCard
           list={tab}
-          artist={artistFirst}
+          first={findFirst}
           photo={photo}
           startLive={liveFirst}
           onClose={() => {
             setAdding(false);
-            setArtistFirst(null);
+            setFindFirst(null);
             setLiveFirst(false);
             setPhoto(null);
           }}
@@ -407,7 +414,7 @@ export function App() {
           </div>
         </div>
       )}
-      <JoinOffered onJoined={() => location.reload()} />
+      <JoinOffered onJoined={() => location.reload()} onGone={() => setInvited(false)} />
       {tour && <Tour onDone={() => setTour(false)} />}
       {settings && <Settings onClose={() => setSettings(false)} />}
     </>

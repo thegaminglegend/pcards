@@ -227,6 +227,8 @@ describe('removing people and deleting accounts', () => {
     await cat.send('PUT', '/api/pages', { pages: [{ title: 'Mine', size: 4, slots: ['sv1-2'] }] });
     await cat.send('PATCH', '/api/collection', { shared: true });
     const { id, owner_id } = userOf(4)!;
+    await cat.send('POST', '/api/tour');
+    expect(count('SELECT COUNT(*) AS n FROM tours WHERE user_id = ?', id)).toBe(1);
 
     // It has to be meant: the login typed out, from our own page.
     expect((await cat.send('DELETE', '/api/account')).statusCode).toBe(400);
@@ -242,6 +244,7 @@ describe('removing people and deleting accounts', () => {
     expect((await as(second).get('/api/cards')).statusCode).toBe(401);
     expect(userOf(4)).toBeUndefined();
     expect(count('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', id)).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM tours WHERE user_id = ?', id)).toBe(0);
     for (const table of ['cards', 'pages', 'nicknames', 'sessions']) expect(count(`SELECT COUNT(*) AS n FROM ${table} WHERE owner = ?`, owner_id), table).toBe(0);
     expect(count('SELECT COUNT(*) AS n FROM owners WHERE id = ?', owner_id)).toBe(0);
     expect((await boss.get('/api/people')).json()).toEqual([]);

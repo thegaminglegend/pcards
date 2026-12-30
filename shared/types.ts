@@ -179,7 +179,7 @@ export interface Session {
   google?: boolean;
   /** Someone who signed in but isn't let in yet: who they are and where their asking to join stands. */
   asking?: { name: string; avatar: string | null; provider: 'github' | 'google'; status: 'new' | 'pending' | 'approved' | 'declined' } | null;
-  me: { name: string; login: string | null; avatar: string | null; admin: boolean; collection: Collection } | null;
+  me: { name: string; login: string | null; avatar: string | null; admin: boolean; /** Has seen the welcome tour, on any device. */ toured: boolean; collection: Collection } | null;
   /** Whether this collection may use the careful photo reader (the site owner's own ChatGPT plan). */
   careful: boolean;
   /** The photo scanner works on this server (it needs the Mac's text reader). */

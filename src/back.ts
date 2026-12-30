@@ -9,6 +9,8 @@ import { useEffect, useRef } from 'react';
 const layers: (() => void)[] = [];
 /** Steps back we made ourselves, whose popstate must not close anything more. */
 let ours = 0;
+/** Steps to give back once everything closing in this moment has closed: one move, however many. */
+let due = 0;
 
 addEventListener('popstate', () => {
   if (ours > 0) {
@@ -26,14 +28,24 @@ export function useBackLayer(onBack: () => void) {
   useEffect(() => {
     const close = () => latest.current();
     layers.push(close);
-    history.pushState({ layer: layers.length }, '');
+    // A screen that opens as another closes takes over its step.
+    if (due > 0) due--;
+    else history.pushState({ layer: layers.length }, '');
     return () => {
       // Closed some other way than back (a card removed, say): take our step out of the history too.
       const i = layers.indexOf(close);
       if (i >= 0) {
         layers.splice(i, 1);
-        ours++;
-        history.back();
+        due++;
+        // Two separate steps back at the same instant can count as one, which leaves Back one step out.
+        if (due === 1)
+          queueMicrotask(() => {
+            if (due > 0) {
+              ours++;
+              history.go(-due);
+            }
+            due = 0;
+          });
       }
     };
   }, []);

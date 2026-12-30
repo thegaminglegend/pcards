@@ -5,7 +5,7 @@ import { Icon } from './Icon.tsx';
 import { useSession } from './me.ts';
 import { goBack, useBackLayer } from './back.ts';
 import { useInstall } from './install.ts';
-import { savedTheme, setTheme, type Theme } from './theme.ts';
+import { DIM, savedTheme, setTheme, useDim, type Theme } from './theme.ts';
 import { t } from './i18n/index.ts';
 import { LangPick } from './i18n/LangPick.tsx';
 
@@ -27,6 +27,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const { session } = useSession();
   const [theme, pick] = useState(savedTheme);
   useBackLayer(onClose);
+  useDim(DIM.veil);
   const app = useInstall();
   return (
     <div className="veil" onClick={goBack}>

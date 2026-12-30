@@ -383,11 +383,6 @@ export function DisplayBinder({ cards, onOpen, shown, hideWorth }: { cards: Wish
               disabled={!arranging && !card}
             >
               {card ? card.image ? <img src={pic(card.image, 'high')} onError={otherPicture(card.id)} alt="" loading="lazy" draggable={false} /> : <span className="pocket-name">{card.name}</span> : arranging && <span className="pocket-plus">{held ? t.pages.moveHere : ''}</span>}
-              {card?.gotBy === 'pulled' && (
-                <i className="pocket-star" aria-label={t.common.pulledFromPack}>
-                  <Icon name="star" fill size="62%" />
-                </i>
-              )}
             </button>
           );
         })}

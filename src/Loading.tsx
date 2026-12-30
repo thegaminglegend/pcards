@@ -1,3 +1,4 @@
+import { columnsOf } from './columns.ts';
 import { t } from './i18n/index.ts';
 
 /**
@@ -19,9 +20,9 @@ export function Loader({ label = t.common.loading }: { label?: string }) {
 }
 
 export function Placeholders({ kind, count = 12 }: { kind: 'cards' | 'hits' | 'sets' | 'rows'; count?: number }) {
-  // The card shelf's placeholders keep the number across that the person chose on a phone (useColumns in Gallery.tsx).
-  const across = kind === 'cards' ? Math.min(4, Math.max(2, Number(localStorage.getItem('gridCols')) || 2)) : 2;
-  const list = kind === 'cards' ? `grid ${across > 2 ? `grid--${across}` : ''}` : kind === 'hits' ? 'hits' : kind === 'sets' ? 'sets' : 'ph-rows';
+  // Placeholders for cards keep the number across that the person chose on a phone (useColumns in columns.ts).
+  const across = kind === 'cards' ? columnsOf('gridCols') : kind === 'hits' ? columnsOf('hitCols') : 2;
+  const list = kind === 'cards' ? `grid ${across > 2 ? `grid--${across}` : ''}` : kind === 'hits' ? `hits ${across > 2 ? `hits--${across}` : ''}` : kind === 'sets' ? 'sets' : 'ph-rows';
   return (
     <ul className={`${list} ph ph--${kind}`} role="status" aria-label={t.common.loading}>
       {Array.from({ length: count }, (_, i) => (

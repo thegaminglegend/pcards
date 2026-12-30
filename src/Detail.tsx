@@ -11,7 +11,8 @@ import { Change } from './Gallery.tsx';
 import { HoloCard } from './HoloCard.tsx';
 import { Pick } from './Pick.tsx';
 import { t } from './i18n/index.ts';
-import { findArtist } from './artist.ts';
+import { CardName } from './CardName.tsx';
+import { findFrom } from './findFrom.ts';
 
 /** One card, big: hold and turn it, read its price and where the price has been, and jump to TCGplayer. */
 export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange, from }: { id: string; around?: string[]; onGo?: (id: string) => void; onClose: () => void; onChanged: () => void; onListChange?: (id: string, now: ListName | null) => void; /** Whose binder it was opened from, when not your own. */ from?: string }) {
@@ -58,8 +59,8 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
         setCard(c);
         setTarget(c.target?.toString() ?? '');
         setNote(c.note);
-        // A card that isn't on a list has its price history gathered separately; it takes a moment.
-        if (!c.saved && c.productId != null) {
+        // A card that isn't on a list usually comes with its price history; where the server hadn't it at hand, ask for it.
+        if (!c.saved && c.productId != null && c.history.length < 2) {
           api
             .lookHistory(c)
             .then((h) => setCard((now) => (now && !now.saved && now.id === c.id ? { ...now, history: h.history, trend: h.trend } : now)))
@@ -92,17 +93,47 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
     };
   }, [onClose]);
 
-  const save = async (patch: Parameters<typeof api.update>[1]) => {
-    try {
-      const next = await api.update(id, patch);
-      setCard(next);
-      setSavedAt(Date.now());
-      if (patch.list) onListChange?.(id, next.list);
-      setError('');
-      onChanged();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  // The list behind is read again once the changes have settled, or as this page closes, not after every tap.
+  const settling = useRef(0);
+  const changedRef = useRef(onChanged);
+  changedRef.current = onChanged;
+  const tellList = () => {
+    clearTimeout(settling.current);
+    settling.current = window.setTimeout(() => {
+      settling.current = 0;
+      changedRef.current();
+    }, 1200);
+  };
+  useEffect(
+    () => () => {
+      if (!settling.current) return;
+      clearTimeout(settling.current);
+      changedRef.current();
+    },
+    [],
+  );
+  // A change shows at once and is sent behind it, in the order it was made. The server's answer is taken
+  // only when nothing newer is on its way; if it refuses, the card goes back to what the server has.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef(0);
+  const save = (patch: Parameters<typeof api.update>[1]) => {
+    const mine = ++latest.current;
+    const show = (next: CardDetail) => mine === latest.current && setCard((now) => (now?.id === id ? next : now));
+    setCard((now) => now && ({ ...now, ...patch } as CardDetail));
+    sending.current = sending.current.then(async () => {
+      try {
+        const next = await api.update(id, patch);
+        show(next);
+        setSavedAt(Date.now());
+        if (patch.list) onListChange?.(id, next.list);
+        setError('');
+        tellList();
+      } catch (e) {
+        setError((e as Error).message);
+        await api.look(id).then(show, () => {});
+      }
+    });
+    return sending.current;
   };
   const saveTarget = () => {
     const n = target.trim() === '' ? null : Number(target);
@@ -191,6 +222,12 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
         }}
       >
         <div className="detail-stage">
+          {/* Said over the card, in sight as soon as it opens (owner, 29 Dec 2026); the switch itself is further down. */}
+          {card.saved && owned && !from && card.gotBy === 'pulled' && (
+            <p className="stage-pulled">
+              <Icon name="star" fill size={16} /> {t.common.pulledFromPack}
+            </p>
+          )}
           {card.image ? <HoloCard id={card.id} image={pic(card.image, 'high')} name={card.name} foil={foilFor(card.rarity, card.variant)} width={size} /> : <div className="face-blank">{card.name}</div>}
           {card.image && (
             <button className="stage-full" onClick={() => setFull(true)} aria-label={t.detail.fullView}>
@@ -212,9 +249,15 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
           )}
         </div>
         <div className="detail-info">
-          <h1>{card.name}</h1>
+          <h1>
+            <CardName name={card.name} onFind={(name) => findFrom({ name })} />
+          </h1>
           <p className="detail-set">
-            {card.setName} · {card.number}
+            {/* Where it is from: a tap shows the other cards of that expansion, as the artist's name does theirs. */}
+            <button className="artist-link" onClick={() => findFrom({ set: { id: card.setId, name: card.setName } })} title={t.find.setMore(card.setName)}>
+              {card.setName}
+            </button>{' '}
+            · {card.number}
             {card.rarity && card.rarity !== 'None' && ` · ${card.rarity}`}
             <span className="detail-status"> · {status}</span>
           </p>
@@ -222,7 +265,7 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
           {card.artist && (
             <p className="detail-artist">
               {t.detail.artBy(
-                <button className="artist-link" onClick={() => findArtist(card.artist)} title={t.detail.artByMore(card.artist)}>
+                <button className="artist-link" onClick={() => findFrom({ artist: card.artist })} title={t.detail.artByMore(card.artist)}>
                   {card.artist}
                 </button>,
               )}
@@ -344,12 +387,12 @@ export function Detail({ id, around = [], onGo, onClose, onChanged, onListChange
                   {t.detail.remove}
                 </button>
               )}
+              {savedAt > 0 && !asking && (
+                <span className="saved" role="status">
+                  <Icon name="check" size={14} /> {t.detail.saved}
+                </span>
+              )}
             </div>
-            {savedAt > 0 && (
-              <span className="saved" role="status">
-                <Icon name="check" size={14} /> {t.detail.saved}
-              </span>
-            )}
             {error && <p className="note note--bad">{error}</p>}
           </section>}
 

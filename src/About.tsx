@@ -1,6 +1,7 @@
 import { GithubMark, Icon } from './Icon.tsx';
 import { goBack, useBackLayer } from './back.ts';
 import { t } from './i18n/index.ts';
+import { DIM, useDim } from './theme.ts';
 import { DONATE_URL, MIN_AGE, repoLink } from './site.ts';
 
 /**
@@ -100,6 +101,7 @@ export function AboutField() {
 /** The same text for someone who hasn't signed in yet, opened from the door. */
 export function AboutDialog({ onClose }: { onClose: () => void }) {
   useBackLayer(onClose);
+  useDim(DIM.veil);
   return (
     <div className="veil" onClick={goBack}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label={t.about.dialogLabel} onClick={(e) => e.stopPropagation()}>

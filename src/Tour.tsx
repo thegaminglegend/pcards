@@ -2,16 +2,32 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { t } from './i18n/index.ts';
 import { useInstall } from './install.ts';
+import { api } from './api.ts';
+import type { Session } from '../shared/types.ts';
+import { DIM, useDim } from './theme.ts';
 
 /**
  * The welcome tour (owner, 25 Dec 2026): a few steps for someone new, each pointing at the real
- * control, so they know where things are and that the site installs on a phone. It shows once, to
- * someone whose lists are still empty; it can be skipped at any step, and Settings can show it again.
+ * control, so they know where things are and that the site installs on a phone. It shows once to a
+ * person, not once per device (the account remembers it), if their lists are still empty; it can be skipped at any step, and Settings can show it again.
  * Drawn here, with no library: one ring of light around the control and a small card of words.
  */
 const SEEN = 'tourSeen';
 export const tourSeen = () => localStorage.getItem(SEEN) === '1';
 export const forgetTour = () => localStorage.removeItem(SEEN);
+
+/** Seen: kept on this device, and with the account, so the installed app or another phone doesn't start it again. */
+function sawTour() {
+  localStorage.setItem(SEEN, '1');
+  api.sawTour().catch(() => {}); // the next visit tells it again (matchTour)
+}
+
+/** On arriving: what the account knows reaches this device, and what this device knows reaches the account. */
+export function matchTour(me: Session['me']) {
+  if (!me?.login) return; // the shared password has no account to remember it
+  if (me.toured) localStorage.setItem(SEEN, '1');
+  else if (tourSeen()) api.sawTour().catch(() => {});
+}
 
 interface Step {
   /** Which words this step says: `t.tour.steps[key]`, looked up as it is drawn. */
@@ -46,9 +62,14 @@ export function Tour({ onDone }: { onDone: () => void }) {
   const step = steps[n]!;
   const last = n === steps.length - 1;
   const end = () => {
-    localStorage.setItem(SEEN, '1');
+    if (!last) sawTour();
     onDone();
   };
+  // Reaching the last step counts: it offers to install, and the new app would open before Done was pressed.
+  useEffect(() => {
+    if (last) sawTour();
+  }, [last]);
+  useDim(DIM.tour);
   useLayoutEffect(() => {
     const place = () => setBox(visible(step.at)?.getBoundingClientRect() ?? null);
     place();

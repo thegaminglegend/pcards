@@ -2442,7 +2442,7 @@ a.btn--primary {
   border-radius: 0 4px 4px 0;
 }
 
-/* Pulled from a pack: a gold star wherever the card shows. */
+/* How much a card is wanted: gold for three hearts, silver for two. */
 .star {
   display: inline-grid;
   place-items: center;
@@ -2456,33 +2456,6 @@ a.btn--primary {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.6),
     0 2px 8px rgba(0, 0, 0, 0.45);
-}
-.row-name .star {
-  width: 20px;
-  height: 20px;
-  font-size: 12px;
-  vertical-align: -3px;
-  margin-right: 2px;
-}
-.pocket-star {
-  position: absolute;
-  top: 5%;
-  left: 6%;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 22%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ffe07f, #f2b530);
-  color: #4a3200;
-  font-style: normal;
-  font-size: clamp(10px, 2.6vw, 16px);
-  line-height: 1;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 8px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
 }
 
 /* The switch on a binder card's page. */
@@ -2971,10 +2944,6 @@ details[open] > summary {
     right: max(14px, calc(50% - 684px));
   }
 }
-/* In a list row the star sits by the name; the one among the badges would be a second. */
-.row-price .star {
-  display: none;
-}
 .pick-chev {
   display: inline-block;
   flex: none;
@@ -3017,8 +2986,7 @@ details[open] > summary {
   align-items: center;
   justify-content: center;
 }
-.star,
-.pocket-star {
+.star {
   color: #4a3200;
 }
 .step .icon,

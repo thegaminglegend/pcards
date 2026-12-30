@@ -39,6 +39,8 @@ export const find: Words['find'] = {
   setLabel: (name, total) => `${name}，${total} 张卡`,
 
   lookCloser: (name, where) => `查看详情：${name}，${where}`,
+  nameMore: (pokemon) => `搜索 ${pokemon}`,
+  setMore: (set) => `查看 ${set} 的卡牌`,
   noPicture: '暂无图片',
   tallyTag: (on, name, where) => `${on ? '移出算价' : '加入算价'}：${name}，${where}`,
   noPriceToday: '今日无价格',
@@ -56,7 +58,13 @@ export const tally: Words['tally'] = {
   together: (n) => `${n} 张卡合计`,
   unpriced: (n) => `有 ${n} 张卡今日无价格，未计入合计。`,
   takeOff: (name) => `把 ${name} 移出算价`,
-  foot: 'TCGplayer 市场价，为今日或昨日的价格。仅保存在这台设备上，不会改动你的清单。',
+  foot: 'TCGplayer 市场价，为今日或昨日的价格。算价内容仅保存在这台设备上。',
+  addAll: (n) => `将 ${n} 张卡加入卡册`,
+  adding: '加入中…',
+  added: (n) => `${n} 张卡已加入卡册`,
+  someThere: (n) => `有 ${n} 张卡已在卡册中，保持不变。`,
+  allThere: '这些卡都已在你的卡册中。',
+  notAll: (n, why) => `有 ${n} 张卡未能加入，仍留在这里，可以再试一次。${why}`,
   clearAll: '全部清除',
 };
 

@@ -12,6 +12,7 @@ Written in plain words by a hobbyist, not by a lawyer.
 - **An invite link you make** to share your lists: only a scrambled form of it, for a week or until it is used.
 - **A sign-in cookie**, so you stay signed in on that device for up to a year. It is the only cookie.
 - **When you were last seen** (a date), so the person running the site can tell which accounts are in use.
+- **That you have seen the welcome tour**, so it doesn't start again on your other devices.
 - A few things stay on your own device and never reach the server: light or dark theme, and your pack-opening sessions.
 
 The server keeps ordinary short-lived technical logs. The hosted copy sits behind Cloudflare, which sees your address as it passes requests along.

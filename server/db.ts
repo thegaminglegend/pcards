@@ -68,6 +68,7 @@ const tables = (suffix = '') => `
   CREATE TABLE IF NOT EXISTS cards${suffix} (owner INTEGER NOT NULL, id TEXT NOT NULL, ${CARD_COLUMNS}, PRIMARY KEY (owner, id));
   CREATE TABLE IF NOT EXISTS prices${suffix} (card_id TEXT NOT NULL, variant TEXT NOT NULL, d TEXT NOT NULL, p REAL NOT NULL, low REAL, PRIMARY KEY (card_id, variant, d));
   CREATE TABLE IF NOT EXISTS pages${suffix} (owner INTEGER NOT NULL, pos INTEGER NOT NULL, title TEXT NOT NULL, size INTEGER NOT NULL, slots TEXT NOT NULL, shown INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (owner, pos));
+  CREATE TABLE IF NOT EXISTS tours (user_id INTEGER PRIMARY KEY, seen_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS artists (card_id TEXT PRIMARY KEY, artist TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS nicknames${suffix} (owner INTEGER NOT NULL, nick TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (owner, nick));
   CREATE TABLE IF NOT EXISTS sessions${suffix} (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, owner INTEGER NOT NULL, user_id INTEGER);

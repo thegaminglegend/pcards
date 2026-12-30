@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { readTrend } from '../shared/trend.ts';
-import type { BinderPage, CardDetail, FriendState, ListName, Person, PersonBinder, Profile, SearchHit, Status, WishCard } from '../shared/types.ts';
+import type { BinderPage, CardDetail, FriendState, ListName, Person, PersonBinder, PricePoint, Profile, SearchHit, Status, WishCard } from '../shared/types.ts';
 import { collectionOf, decide, githubOn, googleOn, hideCollection, isAdmin, lockTheDoor, passwordSet, plainText, removePerson, setApproval, signupState } from './auth.ts';
 import { backUp, exportLists } from './backup.ts';
 import { DATA_DIR, allCards, allOwners, artistOf, db, history, HOME, nicknamesOf, oneCard, ownerById, ownerBySlug, pricedGroups, removeCard, saveArtist, savePrice, type CardRow, type OwnerRow } from './db.ts';
-import { backfillCard, historyOf, latestPrice, progress, syncHistory } from './history.ts';
+import { backfillCard, historyIsQuick, historyOf, latestPrice, refreshIndex, progress, syncHistory } from './history.ts';
 import { addressOf, allowance, PROXY } from './limits.ts';
 import { knownPackSet, openPacks, packPrice, packSets } from './packs.ts';
 import { scan, scannerReady } from './scan.ts';
@@ -123,7 +123,7 @@ async function refreshCard(rows: CardRow[]) {
   for (const row of rows) put.run(JSON.stringify(src.variants.map((x) => x.variant)), v?.productId ?? null, v?.market != null ? new Date().toISOString() : row.price_updated, src.image, row.owner, row.id);
   if (v?.market != null) savePrice(first.id, variant, today(), v.market, v.low, true);
   // A card that has only just got its TCGplayer id can now be filled in from the kept price files.
-  if (v?.productId != null && rows.some((r) => r.product_id == null)) backfillCard({ id: first.id, variant, product_id: v.productId });
+  if (v?.productId != null && rows.some((r) => r.product_id == null)) await backfillCard({ id: first.id, variant, product_id: v.productId });
 }
 
 let refreshing: Promise<void> | null = null;
@@ -154,7 +154,8 @@ app.get<{ Params: { id: string } }>('/api/cards/:id', (req, reply) => {
 /**
  * A close look at any card. One that's on a list comes back as usual; any other is read from the card
  * database with today's price, as it would be if added, but nothing is saved. Its price history
- * takes a couple of seconds to gather, so the page asks for that separately (`/history`).
+ * comes with it once the price index is made; before that it takes many seconds to gather, so the
+ * page asks for it separately (`/history`).
  */
 app.get<{ Params: { id: string } }>('/api/look/:id', async (req, reply) => {
   if (!idLike(req.params.id)) return reply.code(400).send({ error: "That isn't a card." });
@@ -163,7 +164,13 @@ app.get<{ Params: { id: string } }>('/api/look/:id', async (req, reply) => {
   try {
     const src = await fetchCard(req.params.id);
     const v = src.variants[0];
-    const now = v?.market != null ? [{ d: today(), p: v.market, ...(v.low != null ? { low: v.low } : {}) }] : [];
+    // The history comes along when it is a quick read; otherwise the page asks for it separately.
+    const now: PricePoint[] = v?.productId != null && historyIsQuick() ? (await historyOf(v.productId, v.variant)).map((p) => (p.low == null ? { d: p.d, p: p.p } : { d: p.d, p: p.p, low: p.low })) : [];
+    const live = v?.market != null ? [{ d: today(), p: v.market, ...(v.low != null ? { low: v.low } : {}) }] : [];
+    if (live[0]) {
+      if (now.at(-1)?.d === live[0].d) now.pop();
+      now.push(live[0]);
+    }
     const fake = { product_id: v?.productId ?? null, name: src.name, number: src.number } as CardRow;
     const card: CardDetail = {
       id: src.id,
@@ -185,9 +192,9 @@ app.get<{ Params: { id: string } }>('/api/look/:id', async (req, reply) => {
       qty: 1,
       gotBy: null,
       addedAt: '',
-      priceUpdated: now[0]?.d ?? null,
+      priceUpdated: now.at(-1)?.d ?? null,
       trend: readTrend(now),
-      spark: now,
+      spark: now.filter((p) => p.d >= daysAgo(92)),
       history: now,
       saved: false,
     };
@@ -418,7 +425,8 @@ app.post<{ Body: { id?: string; list?: ListName } }>('/api/cards', async (req, r
   );
   saveArtist(src.id, src.artist);
   const row = oneCard(owner, src.id)!;
-  backfillCard(row);
+  // With the price index this takes milliseconds, and the card is on the list with its price at once.
+  await backfillCard(row).catch((err: Error) => app.log.warn(`history ${row.id}: ${err.message}`));
   if (v?.market != null) savePrice(row.id, row.variant, today(), v.market, v.low, true);
   return brief(row);
 });
@@ -431,7 +439,10 @@ app.patch<{ Params: { id: string }; Body: { note?: string; target?: number | nul
   if (typeof b.note === 'string') set('note', b.note.slice(0, 500));
   if (b.target === null || (typeof b.target === 'number' && b.target > 0)) set('target', b.target);
   if (typeof b.want === 'number') set('want', Math.max(1, Math.min(3, Math.round(b.want))));
-  if (b.list === 'wish' || b.list === 'binder') set('list', b.list);
+  if ((b.list === 'wish' || b.list === 'binder') && b.list !== row.list) {
+    // Moved to the other list: it is newly added there, so "Recently added" puts it first (owner, 29 Dec 2026).
+    db.prepare('UPDATE cards SET list = ?, added_at = ? WHERE owner = ? AND id = ?').run(b.list, new Date().toISOString(), row.owner, row.id);
+  }
   if (b.gotBy === 'pulled' || b.gotBy === 'bought' || b.gotBy === null) set('got_by', b.gotBy);
   if (typeof b.qty === 'number') set('qty', Math.max(1, Math.min(999, Math.round(b.qty))));
   if (typeof b.variant === 'string' && variantKey(b.variant) !== variantKey(row.variant) && (JSON.parse(row.variants) as string[]).some((x) => variantKey(x) === variantKey(b.variant!))) {
@@ -443,7 +454,7 @@ app.patch<{ Params: { id: string }; Body: { note?: string; target?: number | nul
     } catch {
       /* the next refresh will pick it up */
     }
-    backfillCard(oneCard(row.owner, row.id)!);
+    await backfillCard(oneCard(row.owner, row.id)!).catch((err: Error) => app.log.warn(`history ${row.id}: ${err.message}`));
   }
   return view(oneCard(row.owner, row.id)!);
 });
@@ -789,6 +800,8 @@ if (process.env.VITEST !== 'true') {
   console.log(`wish list server on http://localhost:${port}`);
   // Have the list of sets ready before anyone opens the add screen.
   void allSeries().catch(() => {});
+  // First, so price histories are quick from the start even while the round below is running.
+  void refreshIndex((m) => app.log.warn(m));
   void refreshAll();
   setInterval(() => void refreshAll(), 3 * 3600_000);
   backUp((m) => app.log.warn(m));

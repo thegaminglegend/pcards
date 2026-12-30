@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { otherPicture, pic, type ListName, type SearchHit } from '../shared/types.ts';
 import { api } from './api.ts';
+import { useColumns } from './columns.ts';
 import { money } from './format.ts';
 import { tally, useTally, useWorth } from './Tally.tsx';
+import { CardName } from './CardName.tsx';
+import { setOf } from './findFrom.ts';
 import { t } from './i18n/index.ts';
 
 /**
@@ -11,9 +14,12 @@ import { t } from './i18n/index.ts';
  * the card there, or moves it there from the other list; tapping the list it's already on asks
  * once ("Remove?") and then takes it off. The button changes at once and the server catches up
  * behind it, so several cards can be tapped in a row; if the server says no, it changes back.
+ * Pinched to three or four across on a phone, the two buttons become a heart and a binder.
  */
-export function Hits({ hits, onChange, onLook, row = false, priced = false, compact = false }: { hits: SearchHit[]; onChange: (id: string, now: ListName | null) => void; onLook?: (id: string) => void; row?: boolean; priced?: boolean; compact?: boolean }) {
+export function Hits({ hits, onChange, onLook, onSet, onName, searched, row = false, priced = false, compact = false }: { hits: SearchHit[]; onChange: (id: string, now: ListName | null) => void; onLook?: (id: string) => void; /** Makes each card's expansion a link to that expansion's cards. */ onSet?: (set: { id: string; name: string }) => void; /** Makes the Pokémon in each card's name a link to its cards. */ onName?: (pokemon: string) => void; /** What is being searched for now: that name leads nowhere new. */ searched?: string; row?: boolean; priced?: boolean; compact?: boolean }) {
   const pile = useTally();
+  const { across, ...fingers } = useColumns('hitCols');
+  const plain = !compact && !row;
   // Scanned cards show today's price under the name, so it can be read without opening the card.
   const { price } = useWorth(priced ? hits.map((h) => h.id) : []);
   const [armed, setArmed] = useState<string | null>(null);
@@ -51,7 +57,7 @@ export function Hits({ hits, onChange, onLook, row = false, priced = false, comp
   return (
     <>
       {error && <p className="note note--bad">{error}</p>}
-      <ul className={compact ? 'hits hits--compact' : row ? 'hits hits--row' : 'hits'}>
+      <ul className={compact ? 'hits hits--compact' : row ? 'hits hits--row' : `hits hits--plain ${across > 2 ? `hits--${across}` : ''}`} {...(plain ? fingers : {})}>
         {hits.map((h) => (
           <li key={h.id} className={`hit ${h.list ? 'hit--on' : ''}`}>
             <button className="hit-pic" onClick={() => picture(h.id)} aria-label={t.find.lookCloser(h.name, `${h.setName} ${h.number}`)} disabled={!onLook}>
@@ -61,10 +67,16 @@ export function Hits({ hits, onChange, onLook, row = false, priced = false, comp
             <button className={`hit-tag ${pile.some((c) => c.id === h.id) ? 'on' : ''}`} aria-pressed={pile.some((c) => c.id === h.id)} onClick={() => tally.toggle(h)} aria-label={t.find.tallyTag(pile.some((c) => c.id === h.id), h.name, `${h.setName} ${h.number}`)}>
               <Icon name={pile.some((c) => c.id === h.id) ? 'check' : 'tag'} size="1em" />
             </button>
-            <span className="hit-name">{h.name}</span>
-            <span className="hit-set">
-              {h.setName} · {h.number}
-            </span>
+            <span className="hit-name">{onName ? <CardName name={h.name} onFind={onName} now={searched} /> : h.name}</span>
+            {onSet ? (
+              <button className="hit-set hit-set--link" onClick={() => onSet({ id: setOf(h.id), name: h.setName })} aria-label={t.find.setMore(h.setName)} title={t.find.setMore(h.setName)}>
+                <u>{h.setName}</u> · {h.number}
+              </button>
+            ) : (
+              <span className="hit-set">
+                {h.setName} · {h.number}
+              </span>
+            )}
             {priced && <span className={`hit-price ${price(h.id) == null ? 'hit-price--none' : ''}`}>{price(h.id) === undefined ? '…' : price(h.id) === null ? t.find.noPriceToday : money(price(h.id))}</span>}
             <span className="hit-buttons">
               {(['wish', 'binder'] as const).map((list) => {
@@ -78,7 +90,12 @@ export function Hits({ hits, onChange, onLook, row = false, priced = false, comp
                       t.find.removeAsk
                     ) : (
                       <>
-                        <Icon name={on ? 'check' : moves ? 'move' : 'plus'} size="0.95em" /> {list === 'wish' ? t.common.wishList : t.common.binder}
+                        <span className="chip-words">
+                          <Icon name={on ? 'check' : moves ? 'move' : 'plus'} size="0.95em" /> {list === 'wish' ? t.common.wishList : t.common.binder}
+                        </span>
+                        <span className="chip-mark">
+                          <Icon name={list === 'wish' ? 'heart' : 'pages'} fill={on && list === 'wish'} size={20} />
+                        </span>
                       </>
                     )}
                   </button>

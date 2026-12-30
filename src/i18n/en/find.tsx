@@ -48,6 +48,10 @@ export const find = {
 
   // A found card. `where` is its set and number as printed: "Surging Sparks 238/191".
   lookCloser: (name: string, where: string) => `Look closer: ${name}, ${where}`,
+  /** A card's expansion, as a link to that expansion's cards. */
+  setMore: (set: string) => `See the cards from ${set}`,
+  /** The Pokémon in a card's name, as a link to its cards. */
+  nameMore: (pokemon: string) => `Search for ${pokemon}`,
   noPicture: 'No picture',
   /** The tag on a card; `on` when the card is on the price check already. */
   tallyTag: (on: boolean, name: string, where: string) => `${on ? 'Take off' : 'Add to'} the price check: ${name}, ${where}`,
@@ -68,7 +72,14 @@ export const tally = {
   together: (n: number) => `${n} ${n === 1 ? 'card' : 'cards'} together`,
   unpriced: (n: number) => `${n === 1 ? 'One card has' : `${n} cards have`} no price today and ${n === 1 ? 'is' : 'are'} left out of the total.`,
   takeOff: (name: string) => `Take ${name} off the price check`,
-  foot: "TCGplayer market prices, today or a day old. Kept on this device only; your lists don't change.",
+  foot: "TCGplayer market prices, today or a day old. The pile is kept on this device only.",
+  addAll: (n: number) => `Add ${n === 1 ? '1 card' : `${n} cards`} to binder`,
+  adding: 'Adding…',
+  added: (n: number) => `${n === 1 ? '1 card is' : `${n} cards are`} in your binder now`,
+  someThere: (n: number) => `${n === 1 ? '1 is' : `${n} are`} already in your binder and ${n === 1 ? 'stays as it is' : 'stay as they are'}.`,
+  allThere: 'All of these are already in your binder.',
+  /** `why` is the reason the last one gave. */
+  notAll: (n: number, why: string) => `${n === 1 ? '1 card wasn’t' : `${n} cards weren’t`} added and ${n === 1 ? 'is' : 'are'} still here to try again. ${why}`,
   clearAll: 'Clear all',
 };
 

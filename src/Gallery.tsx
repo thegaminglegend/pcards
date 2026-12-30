@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { otherPicture, pic, type PricePoint, type WishCard } from '../shared/types.ts';
 import { Spark } from './charts.tsx';
+import { useColumns } from './columns.ts';
 import { arrow, direction, foilFor, money, mood, pct, underTarget } from './format.ts';
 import { t } from './i18n/index.ts';
 import { tally, useTally } from './Tally.tsx';
@@ -22,10 +23,11 @@ export function Change({ value, label, owned = false, amount }: { value: number 
   );
 }
 
-/** The mark of a card pulled from a pack ourselves: a gold star. */
-export function Pulled() {
+/** How much a card is wanted, on its picture: silver for two hearts, gold for three (owner, 29 Dec 2026). */
+function WantStar({ want }: { want: number }) {
+  if (want < 2) return null;
   return (
-    <span className="star" role="img" aria-label={t.common.pulledFromPack} title={t.common.pulledFromPack}>
+    <span className={`star ${want === 2 ? 'star--silver' : ''}`} role="img" aria-label={t.gallery.wanted(want)} title={t.gallery.wanted(want)}>
       <Icon name="star" fill size="62%" />
     </span>
   );
@@ -33,12 +35,7 @@ export function Pulled() {
 
 function Badges({ card }: { card: WishCard }) {
   if (card.list === 'binder')
-    return (
-      <>
-        {card.gotBy === 'pulled' && <Pulled />}
-        {card.qty > 1 && <span className="badge badge--qty">×{card.qty}</span>}
-      </>
-    );
+    return card.qty > 1 && <span className="badge badge--qty">×{card.qty}</span>;
   return (
     <>
       {underTarget(card) && <span className="badge badge--buy">{t.gallery.atYourPrice}</span>}
@@ -85,36 +82,6 @@ function CardFace({ card }: { card: WishCard }) {
   );
 }
 
-/**
- * On a phone the shelf is two cards across, or three or four smaller ones for looking through a lot quickly
- * (owner, 25 Dec 2026: two fingers pinched together for one more across, spread apart for one fewer, one step a gesture). The choice is kept on the device.
- */
-function useColumns() {
-  const [across, setAcross] = useState(() => Math.min(4, Math.max(2, Number(localStorage.getItem('gridCols')) || 2)));
-  const apart = useRef(0);
-  const span = (t: React.TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY);
-  const step = (by: number) => {
-    const next = Math.min(4, Math.max(2, across + by));
-    apart.current = 0; // one step for each gesture: lift the fingers to go further
-    if (next === across) return;
-    setAcross(next);
-    localStorage.setItem('gridCols', String(next));
-    navigator.vibrate?.(10);
-  };
-  return {
-    across,
-    onTouchStart: (e: React.TouchEvent) => void (apart.current = e.touches.length === 2 ? span(e.touches) : 0),
-    onTouchMove: (e: React.TouchEvent) => {
-      if (e.touches.length !== 2 || !apart.current) return;
-      const by = span(e.touches) / apart.current;
-      // Pinching in makes the cards smaller, so more fit across; spreading makes them bigger. The way a photo app works.
-      if (by < 0.8) step(1);
-      else if (by > 1.25) step(-1);
-    },
-    onTouchEnd: () => void (apart.current = 0),
-  };
-}
-
 /** Enough cards that seeing more of them at once is worth a gesture. */
 const WORTH_PINCHING = 8;
 
@@ -149,7 +116,7 @@ function usePinchHint(enough: boolean, across: number) {
 }
 
 export function Grid({ cards, onOpen }: { cards: WishCard[]; onOpen: (id: string) => void }) {
-  const { across, ...fingers } = useColumns();
+  const { across, ...fingers } = useColumns('gridCols');
   const hint = usePinchHint(cards.length >= WORTH_PINCHING, across);
   const pile = useTally();
   const tagged = (id: string) => pile.some((x) => x.id === id);
@@ -174,6 +141,7 @@ export function Grid({ cards, onOpen }: { cards: WishCard[]; onOpen: (id: string
             <button className="tile" onClick={() => onOpen(c.id)} aria-label={`${c.name}, ${c.setName}, ${money(c.trend.now)}`}>
               <CardFace card={c} />
               <div className="tile-badges">
+                {c.list === 'wish' && <WantStar want={c.want} />}
                 <Badges card={c} />
               </div>
               <div className="tile-name">
@@ -215,7 +183,7 @@ export function List({ cards, onOpen }: { cards: WishCard[]; onOpen: (id: string
               {c.image ? <img src={pic(c.image, 'low')} onError={otherPicture(c.id)} alt="" loading="lazy" /> : <span className="row-blank" />}
               <span className="row-main">
                 <span className="row-name">
-                  {c.list === 'binder' && c.gotBy === 'pulled' && <Pulled />} {c.name} {c.list === 'wish' && c.want > 1 && <em>{hearts(c.want)}</em>}
+                  {c.name} {c.list === 'wish' && c.want > 1 && <em>{hearts(c.want)}</em>}
                 </span>
                 <Ident card={c} className="row-set" />
                 <span className="row-badges">

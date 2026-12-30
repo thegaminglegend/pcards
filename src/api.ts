@@ -89,6 +89,8 @@ export const api = {
   join: (note: string) => call<{ status: 'new' | 'pending' | 'approved' | 'declined' }>('/join', { method: 'POST', body: JSON.stringify({ note }) }),
   login: (password: string) => call<{ ok: true }>('/login', { method: 'POST', body: JSON.stringify({ password }) }),
   logout: () => call<{ ok: true }>('/logout', { method: 'POST' }),
+  /** The welcome tour has been seen: the account remembers it for every device. */
+  sawTour: () => call<{ ok: true }>('/tour', { method: 'POST' }),
   /** Deletes your own account (and your lists, when nobody shares them). The username is typed out to confirm. */
   deleteAccount: (confirm: string) => call<{ ok: true; listsDeleted: boolean }>('/account', { method: 'DELETE', body: JSON.stringify({ confirm }) }),
 };

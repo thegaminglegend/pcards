@@ -163,6 +163,17 @@ describe('who may sign in', () => {
     expect(db.prepare('SELECT COUNT(*) AS n FROM invites').get()).toEqual({ n: 0 });
   });
 
+  it('remembers for the person, on every device, that the welcome tour has been seen', async () => {
+    const phone = as((await signIn('ann')).cookie!);
+    const boss = as((await signIn('boss')).cookie!);
+    const toured = async (who: typeof phone) => (await who.get('/api/session')).json().me.toured;
+    expect(await toured(phone)).toBe(false);
+    expect((await app.inject({ method: 'POST', url: '/api/tour' })).statusCode).toBe(401);
+    for (let i = 0; i < 2; i++) expect((await phone.send('POST', '/api/tour')).statusCode).toBe(200);
+    expect(await toured(as((await signIn('ann')).cookie!))).toBe(true);
+    expect(await toured(boss)).toBe(false);
+  });
+
   it('knows a person by GitHub\'s number when their login changes, and only shows GitHub\'s own pictures', async () => {
     const r = await signIn('ann-renamed');
     expect(r.location).toBe('/');
@@ -218,6 +229,24 @@ describe('each collection has its own cards', () => {
     // One price history between them: the dearest printing (Normal), read once.
     expect(prices()).toEqual([{ card_id: 'sv1-1', variant: 'normal', p: 1.5 }]);
     expect(a[0].trend.now).toBe(1.5);
+  });
+
+  it('counts a card moved to the other list, either way, as newly added there', async () => {
+    const old = '2026-01-02T03:04:05.000Z';
+    const age = () => db.prepare("UPDATE cards SET added_at = ? WHERE id = 'sv1-1'").run(old);
+    const added = async (who: typeof boss) => ((await who.get('/api/cards')).json() as { id: string; addedAt: string }[]).find((c) => c.id === 'sv1-1')!.addedAt;
+    age();
+    // Anything else about the card, or the list it is on already, leaves the date alone.
+    await boss.send('PATCH', '/api/cards/sv1-1', { note: "boss's note", list: 'binder', qty: 1 });
+    expect(await added(boss)).toBe(old);
+    for (const list of ['wish', 'binder']) {
+      age();
+      const began = new Date().toISOString();
+      expect((await boss.send('PATCH', '/api/cards/sv1-1', { list })).json()).toMatchObject({ list, note: "boss's note", target: 5 });
+      expect((await added(boss)) >= began).toBe(true);
+    }
+    // Someone else's copy of the same card keeps its own date.
+    expect(await added(ann)).toBe(old);
   });
 
   it("does not show one collection another's card", async () => {

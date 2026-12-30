@@ -11,7 +11,7 @@
               one hairline, one soft shadow.
    One radius per job: 10 controls, 8 a selected segment inside an 11 track, 16 groups, 20 bars,
    22 dialogs; only filter pills are fully round.
-   Gold is scarce: the one primary action per screen, and the collector's marks (hearts, pulled).
+   Gold is scarce: the one primary action per screen, and the collector's marks (hearts, the wanted star, pulled).
    Data is typography: one dominant figure per screen, a small label above it, aligned numbers.
    ─────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -430,7 +430,8 @@ select:focus-visible {
 /* ── The top bar and the phone's dock ─────────────────────────────────────────────────────────── */
 .top.glass {
   min-height: 56px;
-  margin: 8px 0 12px;
+  /* As far down as it sticks (styles.css), so an iPhone's clock area moves the rows under it too instead of the bar covering them. */
+  margin: max(8px, env(safe-area-inset-top)) 0 12px;
   padding: 8px;
   border-radius: 20px;
 }
@@ -887,11 +888,26 @@ select:focus-visible {
     align-self: center;
   }
 }
-/* The gold star on a pulled card: a small flat mark. */
-.star,
-.pocket-star {
+/* The star on a wanted card, small and flat: gold for three hearts, silver for two. */
+.star {
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.star--silver {
+  background: #d3d8e0;
+  color: #3c4452;
+}
+/* Over a pulled card on its own page. */
+.stage-pulled {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px 6px 11px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #4a3200;
+  font-size: 14px;
+  font-weight: 650;
 }
 
 /* ── Data: a card's price ─────────────────────────────────────────────────────────────────────── */
@@ -1463,8 +1479,8 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  justify-self: end;
-  margin-top: -52px;
+  align-self: center;
+  margin-left: auto;
   color: var(--good);
   font-size: 13px;
   font-weight: 500;
@@ -1745,10 +1761,6 @@ select:focus-visible {
 :root[data-theme='dark'] .set-title img,
 :root[data-theme='dark'] .pack-logo img {
   filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.08));
-}
-/* In a table row the star sits by the name; the one among the badges would be a second. */
-.row-badges .star {
-  display: none;
 }
 .row-badges:not(:has(.badge, .row-target)) {
   display: none;
@@ -2570,6 +2582,21 @@ ul.list,
 .tally-price {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.tally-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.tally-add {
+  display: grid;
+  gap: 6px;
+}
+.tally-add,
+.tally-add .btn {
+  width: 100%;
 }
 .tally-clear {
   justify-self: start;
@@ -4042,6 +4069,14 @@ details[open] > summary .when-shut {
 #root > .foot {
   margin-top: auto;
 }
+/* On a phone a short page is kept a little shorter than the screen, so it never scrolls: an installed app on
+   Android counts the status bar into the screen's height, which left some 44px to scroll and the line about
+   prices sliding in and out from behind the dock. svh, not dvh: dvh changes as the browser's bars come and go. */
+@media (max-width: 699px), (pointer: coarse) {
+  #root {
+    min-height: calc(100svh - 64px);
+  }
+}
 /* You, flat: who sees what, sharing and the danger zone follow the profile on the one screen. */
 .you-flat {
   display: grid;
@@ -4141,7 +4176,7 @@ details[open] > summary .when-shut {
   gap: 8px;
   padding: 18px;
   border-radius: 18px;
-  background: var(--dialog-bg);
+  background: linear-gradient(var(--dialog-bg), var(--dialog-bg)), var(--bg);
   border: 1px solid var(--edge);
   box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.5);
   animation: arrive 0.25s ease both;
@@ -4819,6 +4854,54 @@ details[open] > summary .when-shut {
   text-decoration-color: currentColor;
 }
 
+/* The Pokémon in a card's name, a link to its cards: it looks like the name it is part of, with the same quiet line. */
+.name-link {
+  margin: -5px 0;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.name-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* A found card's name is cut at two lines (one at four across), and the cut took the underline and part of the tap with it. */
+.hit-name:has(.name-link) {
+  -webkit-line-clamp: 3;
+  margin-top: -6px;
+  padding: 6px 0 3px;
+}
+.hit-name .name-link {
+  text-underline-offset: 2px;
+}
+
+/* A found card's expansion, a link to that expansion's cards: the whole line takes the tap, the name wears the line. */
+.hit-set--link {
+  margin: 0;
+  padding: 3px 0 9px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.hit-set--link u {
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+  text-underline-offset: 3px;
+}
+.hit-set--link:hover {
+  color: var(--text);
+}
+
 /* Condition from a picture (owner, 28 Dec 2026): how to take it, what was found, and the examined picture
    opened large with the lines and rings on it. */
 .cond-how-to h2 {
@@ -5095,4 +5178,90 @@ details[open] > summary .when-shut {
 .cond-scale .on {
   color: var(--text);
   font-weight: 600;
+}
+
+/* Found cards pinched to three or four across on a phone (owner, 29 Dec 2026). The words no longer fit, so
+   the two buttons become a heart and a binder, still a thumb's height; asking "Remove?" takes both places. */
+.chip-words {
+  display: contents;
+}
+.chip-mark {
+  display: none;
+}
+@media (max-width: 699px) {
+  .hits--plain {
+    touch-action: pan-y;
+  }
+  .hits--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+  .hits--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+  .hits--3 .chip-words,
+  .hits--4 .chip-words {
+    display: none;
+  }
+  .hits--3 .chip-mark,
+  .hits--4 .chip-mark {
+    display: grid;
+    place-items: center;
+  }
+  .hits--3 .chip--on:not(.chip--ask),
+  .hits--4 .chip--on:not(.chip--ask) {
+    background: var(--good-bg);
+  }
+  .hits--3 .chip--ask,
+  .hits--4 .chip--ask {
+    grid-column: 1 / -1;
+    font-size: 12.5px;
+  }
+  .hits--3 .hit-buttons:has(.chip--ask) .chip:not(.chip--ask),
+  .hits--4 .hit-buttons:has(.chip--ask) .chip:not(.chip--ask) {
+    display: none;
+  }
+  .hits--3 .hit-name {
+    font-size: 0.8rem;
+  }
+  .hits--3 .hit-set {
+    font-size: 0.68rem;
+  }
+  .hits--4 .hit-buttons {
+    gap: 4px;
+  }
+  .hits--4 .hit-name {
+    -webkit-line-clamp: 1;
+    margin-bottom: 6px;
+    font-size: 0.72rem;
+  }
+  .hits--4 .hit-set {
+    display: none;
+  }
+  /* Too small to press here: the name is plain, and the link is on the card's page. */
+  .hits--4 .hit-name:has(.name-link) {
+    -webkit-line-clamp: 1;
+    margin-top: 0;
+    padding: 0;
+  }
+  .hits--4 .name-link {
+    display: contents;
+    text-decoration: none;
+    pointer-events: none;
+  }
+  .hits--3 .hit-tag {
+    top: 4px;
+    right: 4px;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+  .hits--4 .hit-tag {
+    top: 3px;
+    right: 3px;
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
 }

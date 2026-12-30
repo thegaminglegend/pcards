@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { JoinOffer } from '../shared/types.ts';
 import { api } from './api.ts';
 import { t } from './i18n/index.ts';
-import { clearJoin, pendingJoin } from './join.ts';
+import { clearJoin, pendingJoin, tidyAddress } from './join.ts';
 import { Faces } from './People.tsx';
+import { DIM, useDim } from './theme.ts';
 
 /**
  * Someone opened an invite link to share a collection's lists (see join.ts). Once they have signed
@@ -23,12 +24,15 @@ export function JoinOffered({ onJoined, bare, onGone }: { onJoined: () => void; 
   };
   useEffect(() => {
     if (!token) return;
+    tidyAddress();
     api.peekLink(token).then(
       (o) => (o.already ? drop() : setOffer(o)),
       (e: Error) => setError(e.message),
     );
   }, [token]);
-  if (!token || gone || (!offer && !error)) return null;
+  const showing = !!token && !gone && !!(offer || error);
+  useDim(DIM.veil, showing && !bare);
+  if (!token || !showing) return null;
   const join = () => {
     setBusy(true);
     api

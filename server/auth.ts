@@ -471,6 +471,8 @@ async function googleUser(code: string, verifier: string, nonce: string, redirec
 export interface Me {
   /** The name to show: a GitHub login, or the collection's name for the shared password. */
   name: string;
+  /** Has seen the welcome tour, on any device. */
+  toured: boolean;
   login: string | null;
   avatar: string | null;
   admin: boolean;
@@ -483,7 +485,7 @@ function meOf(req: FastifyRequest): Me | null {
   const owner = ownerById(req.owner);
   if (!owner) return null;
   const user = req.userId != null ? userById(req.userId) : undefined;
-  return { name: user?.login ?? owner.name, login: user?.login ?? null, avatar: user?.avatar ?? null, admin: isAdmin(req), collection: collectionOf(owner) };
+  return { name: user?.login ?? owner.name, login: user?.login ?? null, avatar: user?.avatar ?? null, admin: isAdmin(req), toured: !!user && !!db.prepare('SELECT 1 FROM tours WHERE user_id = ?').get(user.id), collection: collectionOf(owner) };
 }
 
 /** Whether a change's Origin header names this site. */
@@ -535,6 +537,7 @@ export function removePerson(userId: number, lists: boolean): boolean {
   try {
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM identities WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM tours WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM users WHERE id = ?').run(userId);
     const empty = user.owner_id !== HOME && !db.prepare('SELECT 1 FROM users WHERE owner_id = ?').get(user.owner_id);
     if (empty && lists) deleteCollection(user.owner_id);
@@ -712,6 +715,12 @@ export function lockTheDoor(app: FastifyInstance) {
     const token = cookieOf(req);
     if (token) db.prepare('DELETE FROM sessions WHERE id = ?').run(sha(token));
     void reply.header('set-cookie', [setCookie(req, '', 0), forgetAsking(req)]);
+    return { ok: true };
+  });
+
+  /** The welcome tour has been seen. Kept per person, so installing the app doesn't start it again; the shared password has nobody to keep it for. */
+  app.post('/api/tour', (req) => {
+    if (req.userId != null) db.prepare('INSERT OR IGNORE INTO tours (user_id, seen_at) VALUES (?, ?)').run(req.userId, now());
     return { ok: true };
   });
 

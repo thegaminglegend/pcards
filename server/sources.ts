@@ -189,6 +189,7 @@ import { join } from 'node:path';
 import { DATA_DIR } from './db.ts';
 import nicknameList from '../shared/nicknames.json' with { type: 'json' };
 import zhNames from '../shared/zh-names.json' with { type: 'json' };
+import { holdsWhole, spellings } from '../shared/species.ts';
 import type { CardSet, Series } from '../shared/types.ts';
 
 interface DexSet {
@@ -387,7 +388,7 @@ export const MOST_HITS = 150;
 export const MOST_WITHIN = 400;
 
 /**
- * Search by name; a number in the query narrows to that card number ("umbreon 215"). Newest sets first.
+ * Search by name; cards that hold the name as whole words come first ("mew": Mew, then Mewtwo). A number in the query narrows to that card number ("umbreon 215"). Newest sets first.
  * `own` is the searcher's own nicknames. `within` keeps the search inside an expansion or an artist's
  * cards; there, a number alone or nothing typed at all is a fair search too.
  */
@@ -400,15 +401,17 @@ export async function search(query: string, fancyOnly = false, own: ReadonlyMap<
   // Something typed that names nothing (one letter, a Chinese word that is no Pokémon) finds nothing, inside a filter too.
   if (names.length === 0 && (!narrowed || typed.length > 0)) return [];
   const inside = (within.set ? `&set.id=${encodeURIComponent(`eq:${within.set}`)}` : '') + (within.artist ? `&illustrator=${encodeURIComponent(within.artist)}` : '') + fancyPart(fancyOnly);
-  const asks = names.length > 0 ? names.map((n) => `${API}/cards?name=${encodeURIComponent(n)}${inside}`) : [`${API}/cards?${inside.slice(1)}`];
+  const asks = names.length > 0 ? names.flatMap(spellings).map((n) => `${API}/cards?name=${encodeURIComponent(n)}${inside}`) : [`${API}/cards?${inside.slice(1)}`];
   const [index, ...lists] = await Promise.all([allSeries(), ...asks.map((url) => getJson<Brief[]>(url))]);
   const seen = new Set<string>();
   const numberOf = (c: Brief) => Number(c.localId.replace(/\D/g, '') || NaN);
+  // Inside a filter cards stay in number order; over every card the Pokémon that was named comes before longer names that hold it.
+  const partial = (c: Brief) => (narrowed || names.some((n) => holdsWhole(c.name, n)) ? 0 : 1);
   const hits = lists
     .flat()
     .filter((c) => index.names.has(setOf(c.id)) && (!within.set || setOf(c.id) === within.set) && !seen.has(c.id) && seen.add(c.id))
     .filter((c) => numbers.length === 0 || numbers.includes(String(numberOf(c))))
-    .sort((a, b) => (index.order.get(setOf(b.id)) ?? -1) - (index.order.get(setOf(a.id)) ?? -1) || (narrowed ? (numberOf(a) || 0) - (numberOf(b) || 0) || a.localId.localeCompare(b.localId) : 0))
+    .sort((a, b) => partial(a) - partial(b) || (index.order.get(setOf(b.id)) ?? -1) - (index.order.get(setOf(a.id)) ?? -1) || (narrowed ? (numberOf(a) || 0) - (numberOf(b) || 0) || a.localId.localeCompare(b.localId) : 0))
     .slice(0, narrowed ? MOST_WITHIN : MOST_HITS)
     .map((c) => ({ id: c.id, name: c.name, number: c.localId, setName: index.names.get(setOf(c.id)) ?? setOf(c.id), image: c.image ?? null }));
   return withPictures(hits);

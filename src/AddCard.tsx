@@ -13,7 +13,7 @@ import { TallyBar, useTally } from './Tally.tsx';
 import { SearchBox } from './SearchBox.tsx';
 import { ToTop } from './ToTop.tsx';
 import { t } from './i18n/index.ts';
-import { onFindArtist } from './artist.ts';
+import { onFindFrom, type FindFrom } from './findFrom.ts';
 
 /** The most cards one answer inside a filter holds (the server's `MOST_WITHIN`). */
 const MOST = 400;
@@ -33,6 +33,18 @@ async function shrink(file: Blob): Promise<Blob> {
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t.find.cantPrepare))), 'image/jpeg', 0.88));
 }
+
+/** What the find screen shows: the words typed and the filters on, and (for coming back to it) the cards found and how far down. */
+interface Place {
+  q: string;
+  set: CardSet | null;
+  artist: string | null;
+  fancy: boolean;
+  hits: SearchHit[] | null;
+  top: number;
+}
+/** An expansion known by id and name only, until the expansions list says more. */
+const bare = (set: { id: string; name: string }): CardSet => ({ ...set, logo: null, symbol: null, total: 0, official: 0 });
 
 /** While a set or an artist is picked it has its own step back: Back takes that filter off, not the whole add screen. */
 function SetLayer({ onBack }: { onBack: () => void }) {
@@ -60,18 +72,18 @@ export function ScanButton({ onPhoto, label, icon = 'camera' }: { onPhoto: (file
   );
 }
 
-export function AddCard({ list, photo, artist: firstArtist = null, startLive = false, onClose, onChanged }: { list: ListName; photo?: File | null; /** Open on everything this artist drew. */ artist?: string | null; startLive?: boolean; onClose: () => void; onChanged: () => void }) {
-  const [q, setQ] = useState('');
+export function AddCard({ list, photo, first = null, startLive = false, onClose, onChanged }: { list: ListName; photo?: File | null; /** Open on everything this artist drew, on this expansion, or on this Pokémon's cards. */ first?: FindFrom | null; startLive?: boolean; onClose: () => void; onChanged: () => void }) {
+  const [q, setQ] = useState(first?.name ?? '');
   // The search can be kept inside one expansion (picked by its logo) and inside one artist's cards
   // (picked from the names offered while typing, or from a card's page). Each shows as a chip with a
   // cross, so it is plain why not every card is showing and how to get them back.
-  const [artist, setArtist] = useState<string | null>(firstArtist);
+  const [artist, setArtist] = useState<string | null>(first?.artist ?? null);
   // Artists whose name matches what is being typed.
   const [named, setNamed] = useState<string[]>([]);
   // Illustration rares and the other high rarities are what the owners mostly look for, so that's the starting choice.
   const [fancy, setFancy] = useState(() => localStorage.getItem('searchFancy') !== '0');
   const [series, setSeries] = useState<Series[] | null>(null);
-  const [set, setSet] = useState<CardSet | null>(null);
+  const [set, setSet] = useState<CardSet | null>(() => (first?.set ? bare(first.set) : null));
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [busy, setBusy] = useState(false);
   // The live scanner is offered once the server has its card index.
@@ -90,23 +102,42 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
   };
   // A found card opened for a closer look, over this screen.
   const [look, setLook] = useState<string | null>(null);
-  // An artist's name tapped on a card's page opened over this screen: close the card and show their cards.
-  useEffect(
-    () =>
-      onFindArtist((name) => {
-        setLook(null);
-        // The card's page gives its step in the history back as it closes; the filter takes its own
-        // step only once that has settled (two at the same moment leave Back one step out).
-        setTimeout(() => {
-          setLive(false);
-          setScanned(null);
-          setQ('');
-          setSet(null);
-          setArtist(name);
-        }, 150);
-      }),
-    [],
-  );
+  // An artist, an expansion or a Pokémon's name tapped on a card goes to its cards, and Back returns to what was showing
+  // before (the artist's cards, a search), at the same place. Each such tap is one step on this trail.
+  const [trail, setTrail] = useState<Place[]>([]);
+  // The place being returned to, until its cards are asked for again: they stay on screen meanwhile.
+  const returning = useRef<Place | null>(null);
+  const tapped = useRef(!!first);
+  const goTo = (what: FindFrom) => {
+    // The card's page and the scanner close in the same moment; `back.ts` keeps the history right.
+    setLook(null);
+    setLive(false);
+    const to = { set: what.set ? bare(what.set) : null, artist: what.artist ?? null, q: what.name ?? '' };
+    if (to.set?.id !== set?.id || to.artist !== artist || to.q !== q) {
+      keepPlace();
+      setTrail((all) => [...all, { q, set, artist, fancy, hits, top: body.current?.scrollTop ?? 0 }]);
+      setHits(null);
+    }
+    // A tap is not typing: its cards are asked for at once.
+    tapped.current = true;
+    setQ(to.q);
+    setSet(to.set);
+    setArtist(to.artist);
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+  const stepBack = () => {
+    const to = trail[trail.length - 1];
+    if (!to) return;
+    returning.current = to;
+    setTrail(trail.slice(0, -1));
+    setQ(to.q);
+    setSet(to.set);
+    setArtist(to.artist);
+    setFancy(to.fancy);
+    setHits(to.hits);
+  };
+  useEffect(() => onFindFrom((what) => goToRef.current(what)), []);
   // Until the first card is on the price check, the hint line also says what the tag on each card does.
   const pile = useTally();
   useBackLayer(onClose);
@@ -174,7 +205,11 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
   // Inside a filter a card number alone is a search ("215" in this expansion); over every card it needs a name.
   const searching = q.trim().replace(/\d+/g, '').trim().length >= (/[㐀-鿿]/.test(q) ? 1 : 2) || (inside && q.trim().length > 0);
 
-  useEffect(() => localStorage.setItem('searchFancy', fancy ? '1' : '0'), [fancy]);
+  // Only a press is remembered, not the switch a link makes for an expansion with no high rarities.
+  const chooseFancy = (on: boolean) => {
+    localStorage.setItem('searchFancy', on ? '1' : '0');
+    setFancy(on);
+  };
   useEffect(() => {
     api
       .sets()
@@ -201,19 +236,24 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
       setHits(null);
       return;
     }
-    // Opening a set or an artist starts clean; while typing a search, the last results stay until the new ones come.
-    if (!searching) setHits(null);
+    const back = returning.current;
+    returning.current = null;
+    const now = tapped.current;
+    tapped.current = false;
+    // Opening a set or an artist starts clean, coming back to one does not; while typing a search, the last results stay until the new ones come.
+    if (!searching && !back) setHits(null);
     const stop = new AbortController();
     const wait = setTimeout(
       () => {
         setBusy(true);
         setError('');
         (searching || artist ? api.search(searching ? q : '', fancy, stop.signal, { set: set?.id, artist: artist ?? undefined }) : api.setCards(set!.id, fancy, stop.signal))
-          .then(setHits)
+          // A tapped link never leads to an empty page: with no high rarities there, it shows all the cards.
+          .then((found) => (now && fancy && found.length === 0 ? (tapped.current = true, setFancy(false)) : setHits(found)))
           .catch((e: Error) => e.name !== 'AbortError' && setError(e.message))
           .finally(() => !stop.signal.aborted && setBusy(false));
       },
-      searching ? 300 : 0,
+      searching && !now ? 300 : 0,
     );
     return () => {
       clearTimeout(wait);
@@ -224,12 +264,13 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
   const showingList = !searching && !inside && !scanned && !reading && !!series;
   useLayoutEffect(() => {
     onList.current = showingList;
-    if (body.current) body.current.scrollTop = showingList ? listScroll.current : 0;
-  }, [showingList, set, artist]);
+    if (body.current) body.current.scrollTop = showingList ? listScroll.current : (returning.current?.top ?? 0);
+  }, [showingList, set, artist, trail.length]);
 
   const onChange = (id: string, now: ListName | null) => {
     const mark = (all: SearchHit[]) => all.map((h) => (h.id === id ? { ...h, list: now } : h));
     setHits((all) => (all ? mark(all) : null));
+    setTrail((all) => all.map((p) => ({ ...p, hits: p.hits && mark(p.hits) })));
     setScanned((s) => s && { ...s, found: mark(s.found), maybe: mark(s.maybe) });
     changed.current = true;
   };
@@ -242,8 +283,16 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
     [onChanged],
   );
 
+  // The filters picked here share one step back. What the screen was opened on has none: Back goes to the card it came from.
+  const root = trail[0] ?? { set, artist };
+  const opened = (root.set?.id ?? null) === (first?.set?.id ?? null) && root.artist === (first?.artist ?? null);
+  // The logo comes with the expansions list; an expansion opened from a card starts without it.
+  const logo = set && (set.logo ?? series?.flatMap((s) => s.sets).find((x) => x.id === set.id)?.logo);
+  // Inside one expansion already, its name on every card leads nowhere new.
+  const onSet = set && !artist ? undefined : (to: { id: string; name: string }) => goTo({ set: to });
+
   return (
-    <div className={`sheet ${firstArtist ? 'sheet--over' : ''}`} role="dialog" aria-modal="true" aria-label={t.find.addTo[list]}>
+    <div className={`sheet ${first ? 'sheet--over' : ''}`} role="dialog" aria-modal="true" aria-label={t.find.addTo[list]}>
       <header className="sheet-bar sheet-bar--search">
         <button className="btn" onClick={goBack}>
           <Icon name="back" /> {t.common.back}
@@ -270,10 +319,10 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
       <div className="sheet-body" ref={body} onScroll={(e) => onList.current && (listScroll.current = e.currentTarget.scrollTop)}>
         <div className="sheet-tools">
           <div className="seg" role="group" aria-label={t.find.whichCards}>
-            <button className={fancy ? 'on' : ''} aria-pressed={fancy} onClick={() => setFancy(true)}>
+            <button className={fancy ? 'on' : ''} aria-pressed={fancy} onClick={() => chooseFancy(true)}>
               {t.find.fancy}
             </button>
-            <button className={fancy ? '' : 'on'} aria-pressed={!fancy} onClick={() => setFancy(false)}>
+            <button className={fancy ? '' : 'on'} aria-pressed={!fancy} onClick={() => chooseFancy(false)}>
               {t.find.allCards}
             </button>
           </div>
@@ -296,13 +345,13 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
                         </button>
                       )}
                     </div>
-                    <Hits hits={scanned.found} onChange={onChange} onLook={setLook} priced />
+                    <Hits hits={scanned.found} onChange={onChange} onLook={setLook} onSet={onSet} onName={(name) => goTo({ name })} searched={inside ? '' : q} priced />
                   </>
                 )}
                 {scanned.maybe.length > 0 && (
                   <>
                     <h2>{scanned.found.length > 0 ? t.find.notSure : t.find.couldBe}</h2>
-                    <Hits hits={scanned.maybe} onChange={onChange} onLook={setLook} priced />
+                    <Hits hits={scanned.maybe} onChange={onChange} onLook={setLook} onSet={onSet} onName={(name) => goTo({ name })} searched={inside ? '' : q} priced />
                   </>
                 )}
                 {scanned.found.length === 0 && scanned.maybe.length === 0 && <p className="note">{t.find.cantTell(careful)}</p>}
@@ -331,8 +380,7 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
         )}
 
         {/* One step back for the filters together, so swapping an expansion for an artist moves nothing in the history. */}
-        {/* The artist this screen was opened on has no step of its own: Back goes to the card it came from. */}
-        {(set || (artist && artist !== firstArtist)) && (
+        {(root.set || root.artist) && !opened && (
           <SetLayer
             onBack={() => {
               setSet(null);
@@ -340,12 +388,15 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
             }}
           />
         )}
+        {trail.map((_, i) => (
+          <SetLayer key={i} onBack={stepBack} />
+        ))}
         {inside && (
           <div className="within" role="group" aria-label={t.find.onlyIn}>
             <span className="within-word">{t.find.onlyIn}</span>
             {set && (
               <span className="within-chip">
-                {set.logo ? <img src={set.logo} alt="" /> : null}
+                {logo ? <img src={logo} alt="" /> : null}
                 <b>{set.name}</b>
                 <button onClick={() => setSet(null)} aria-label={t.find.dropFilter(set.name)} title={t.find.dropFilter(set.name)}>
                   <Icon name="close" size={14} />
@@ -384,7 +435,7 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
         )}
         {(searching || inside) && busy && !hits && <Placeholders kind="hits" />}
         {(searching || inside) && hits?.length === 0 && !busy && <p className="note">{inside && searching ? t.find.noneInside : fancy ? t.find.noFancy : t.find.noCards}</p>}
-        {(searching || inside) && hits && hits.length > 0 && <Hits hits={hits} onChange={onChange} onLook={setLook} />}
+        {(searching || inside) && hits && hits.length > 0 && <Hits hits={hits} onChange={onChange} onLook={setLook} onSet={onSet} onName={(name) => goTo({ name })} searched={inside ? '' : q} />}
         {inside && hits && hits.length >= MOST && <p className="hint">{t.find.capped(MOST)}</p>}
 
         {!searching && !inside && !scanned && !reading && (
@@ -412,7 +463,7 @@ export function AddCard({ list, photo, artist: firstArtist = null, startLive = f
         )}
       </div>
       <ToTop target={body} className="to-top--sheet" />
-      <TallyBar />
+      <TallyBar onBinder={(ids) => ids.forEach((id) => onChange(id, 'binder'))} />
       {live && <LiveScan onClose={() => setLive(false)} onChange={onChange} onLook={setLook} />}
       {look && (
         <Detail
