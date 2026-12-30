@@ -29,6 +29,10 @@ const said: Record<string, string> = {
   'You have a lot of requests waiting already.': '你已经有不少申请还在等待回复。',
   // Cards, sets and lists
   'Which card?': '没有指明是哪张卡。',
+  'Which cards?': '没有指明是哪些卡。',
+  'Sign in as yourself to share a price check.': '请用自己的账号登录后再分享算价。',
+  'You can share with friends and the people on your lists.': '只能分享给好友和共用清单的人。',
+  'That is a lot of sharing. Try again in an hour.': '分享太多次了，请一小时后再试。',
   "That isn't a card.": '没有这张卡。',
   "That isn't a set.": '没有这个系列。',
   'No such set.': '没有这个系列。',

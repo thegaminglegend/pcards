@@ -72,7 +72,7 @@ export const tally = {
   together: (n: number) => `${n} ${n === 1 ? 'card' : 'cards'} together`,
   unpriced: (n: number) => `${n === 1 ? 'One card has' : `${n} cards have`} no price today and ${n === 1 ? 'is' : 'are'} left out of the total.`,
   takeOff: (name: string) => `Take ${name} off the price check`,
-  foot: "TCGplayer market prices, today or a day old. The pile is kept on this device only.",
+  foot: "TCGplayer market prices, today or a day old. The pile is kept on this device only, unless you share it.",
   addAll: (n: number) => `Add ${n === 1 ? '1 card' : `${n} cards`} to binder`,
   adding: 'Adding…',
   added: (n: number) => `${n === 1 ? '1 card is' : `${n} cards are`} in your binder now`,
@@ -81,6 +81,22 @@ export const tally = {
   /** `why` is the reason the last one gave. */
   notAll: (n: number, why: string) => `${n === 1 ? '1 card wasn’t' : `${n} cards weren’t`} added and ${n === 1 ? 'is' : 'are'} still here to try again. ${why}`,
   clearAll: 'Clear all',
+  // Buying the lot, and sharing it
+  buy: 'Buy on TCGplayer',
+  buyHint: 'Opens TCGplayer with these exact cards filled in. For Near Mint only, untick Lightly Played and Moderately Played there before Add to Cart.',
+  notListed: (n: number) => `${n === 1 ? '1 card isn’t' : `${n} cards aren’t`} listed on TCGplayer and ${n === 1 ? 'is' : 'are'} left out of the cart.`,
+  share: 'Share',
+  shareWith: 'Share with',
+  sameLists: 'On your lists',
+  friend: 'Friend',
+  shared: 'Shared',
+  sharing: 'Sharing…',
+  nobody: 'You can share with your friends and the people on your lists. Add a friend in People.',
+  /** Above the lists, when somebody shared one with you. */
+  from: (name: string) => `${name} shared a price check`,
+  take: 'Add to my price check',
+  dismiss: 'Dismiss',
+  tooMany: (most: number) => `A price check holds ${most} cards. Take some off yours first.`,
 };
 
 /** One card's page (Detail.tsx, HoloCard.tsx). */

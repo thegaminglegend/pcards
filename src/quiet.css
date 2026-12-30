@@ -5265,3 +5265,94 @@ details[open] > summary .when-shut {
     font-size: 12px;
   }
 }
+
+/* Buying a price check on TCGplayer and sharing it (Tally.tsx), and one that was shared with you. */
+.tally-buy {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.tally-buy-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.tally-buy-row .btn:only-child {
+  grid-column: 1 / -1;
+}
+.tally-share ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tally-share li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--edge);
+}
+.tally-share li > span:nth-child(2),
+.shared-who {
+  display: grid;
+  min-width: 0;
+}
+.tally-share b,
+.shared-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tally-share small,
+.shared-who small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tally-shared {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--good);
+  font-weight: 600;
+}
+.shared-piles {
+  display: grid;
+  margin: 4px 0 14px;
+}
+.shared-piles section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px 4px 14px;
+  border-bottom: 1px solid var(--edge);
+}
+.shared-who {
+  flex: 1 1 0;
+}
+.shared-cards {
+  display: flex;
+}
+.shared-cards img {
+  width: 34px;
+  aspect-ratio: 63 / 88;
+  border-radius: 3px;
+  object-fit: cover;
+  background: var(--panel-2);
+}
+.shared-cards img + img {
+  margin-left: -14px;
+}
+.shared-acts {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 699px) {
+  .shared-acts {
+    flex: 1 1 100%;
+  }
+  .shared-acts .btn:first-child {
+    flex: 1;
+  }
+}

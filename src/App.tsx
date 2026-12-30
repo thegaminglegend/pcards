@@ -1,5 +1,5 @@
 import { Loader, Placeholders } from './Loading.tsx';
-import { TallyBar } from './Tally.tsx';
+import { SharedWithYou, TallyBar, TallySheet } from './Tally.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onFindFrom, type FindFrom } from './findFrom.ts';
 import { Icon } from './Icon.tsx';
@@ -79,6 +79,8 @@ export function App() {
   ) : null;
   const [settings, setSettings] = useState(false);
   const [menu, setMenu] = useState(false);
+  // The price check, opened by taking one that somebody shared.
+  const [piling, setPiling] = useState(false);
   // Sign out asks once more, so a slip of the thumb doesn't sign anyone out.
   const [leaving, setLeaving] = useState(false);
   useDim(DIM.veil, leaving);
@@ -274,6 +276,7 @@ export function App() {
           )}
         </div>
       </header>
+      <SharedWithYou onTaken={() => setPiling(true)} />
       {side === 'people' ? (
         <PeopleTab onChanged={load} onYou={() => setYou(true)} onCount={setAsking} waiting={isAdmin ? waiting : undefined} onAdmin={isAdmin ? () => setAdmin(true) : undefined} />
       ) : packs ? (
@@ -368,6 +371,7 @@ export function App() {
       {side === '' && <TallyBar onBinder={load} />}
       <footer className="foot">{t.app.foot}</footer>
 
+      {piling && <TallySheet onClose={() => setPiling(false)} onBinder={load} />}
       {open && <Detail id={open} around={around} onGo={setOpen} onClose={() => setOpen(null)} onChanged={load} />}
       {adding && (
         <AddCard

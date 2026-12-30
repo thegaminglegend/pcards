@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { readTrend } from '../shared/trend.ts';
-import type { BinderPage, CardDetail, FriendState, ListName, Person, PersonBinder, PricePoint, Profile, SearchHit, Status, WishCard } from '../shared/types.ts';
-import { collectionOf, decide, githubOn, googleOn, hideCollection, isAdmin, lockTheDoor, passwordSet, plainText, removePerson, setApproval, signupState } from './auth.ts';
+import type { BinderPage, CardDetail, FriendState, ListName, Person, PersonBinder, PricePoint, Profile, SearchHit, SharedPiles, Status, TallyCard, WishCard } from '../shared/types.ts';
+import { collectionOf, decide, githubOn, googleOn, hideCollection, isAdmin, lockTheDoor, passwordSet, peopleIn, plainText, removePerson, setApproval, signupState, userById } from './auth.ts';
 import { backUp, exportLists } from './backup.ts';
 import { DATA_DIR, allCards, allOwners, artistOf, db, history, HOME, nicknamesOf, oneCard, ownerById, ownerBySlug, pricedGroups, removeCard, saveArtist, savePrice, type CardRow, type OwnerRow } from './db.ts';
 import { backfillCard, historyIsQuick, historyOf, latestPrice, refreshIndex, progress, syncHistory } from './history.ts';
@@ -42,7 +42,7 @@ const idLike = (id: unknown): id is string => typeof id === 'string' && /^[^\s/\
 // is their account, or for the shared password their address.
 const perMinute = allowance(300, 60_000);
 const heavyPerMinute = allowance(60, 60_000);
-const ASKS_OUT = new Set(['GET /api/search', 'GET /api/artists', 'GET /api/look/:id', 'GET /api/hits', 'GET /api/worth', 'GET /api/sets', 'GET /api/sets/:id/cards', 'GET /api/picture/:id', 'POST /api/cards', 'PATCH /api/cards/:id', 'GET /api/packs/sets', 'GET /api/packs/price/:id', 'GET /api/export', 'GET /api/people', 'GET /api/people/:slug', 'GET /api/people/:slug/binder', 'PATCH /api/collection', 'DELETE /api/friends/:slug']);
+const ASKS_OUT = new Set(['GET /api/search', 'GET /api/artists', 'GET /api/look/:id', 'GET /api/hits', 'GET /api/worth', 'GET /api/listings', 'POST /api/piles', 'GET /api/sets', 'GET /api/sets/:id/cards', 'GET /api/picture/:id', 'POST /api/cards', 'PATCH /api/cards/:id', 'GET /api/packs/sets', 'GET /api/packs/price/:id', 'GET /api/export', 'GET /api/people', 'GET /api/people/:slug', 'GET /api/people/:slug/binder', 'PATCH /api/collection', 'DELETE /api/friends/:slug']);
 const HEAVY = new Set(['GET /api/look/:id/history', 'POST /api/packs/open', 'POST /api/scan', 'POST /api/refresh', 'PUT /api/pages']);
 app.addHook('onRequest', async (req, reply) => {
   const route = `${req.method} ${req.routeOptions.url ?? ''}`;
@@ -315,6 +315,23 @@ app.get<{ Querystring: { ids?: string } }>('/api/worth', async (req) => {
     }),
   );
   return Object.fromEntries(prices);
+});
+
+// The TCGplayer listing of each card on the price check, for filling a cart there with exactly those cards.
+app.get<{ Querystring: { ids?: string } }>('/api/listings', async (req) => {
+  const ids = [...new Set(String(req.query.ids ?? '').split(','))].filter((id) => /^[\w.-]{3,40}$/.test(id) && idLike(id)).slice(0, 30);
+  const listed = await Promise.all(
+    ids.map(async (id): Promise<[string, number | null]> => {
+      const kept = oneCard(req.owner, id)?.product_id;
+      if (kept != null) return [id, kept];
+      try {
+        return [id, (await fetchCard(id)).variants[0]?.productId ?? null];
+      } catch {
+        return [id, null];
+      }
+    }),
+  );
+  return Object.fromEntries(listed);
 });
 
 // The live scanner's index of every card (built by ../card-scanner, kept in data/card-index, never in git).
@@ -697,6 +714,74 @@ app.delete<{ Params: { slug: string } }>('/api/friends/:slug', (req) => {
   const them = slugLike(req.params.slug) ? ownerBySlug(req.params.slug) : undefined;
   if (them && them.id !== req.owner) db.prepare('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)').run(req.owner, them.id, them.id, req.owner);
   return { friend: 'none' as FriendState };
+});
+
+/* ── Sharing a price check (owner, 30 Dec 2026: one picks the cards, another one buys them) ───── */
+
+/** How many cards one price check holds; the same as `MOST` in src/Tally.tsx. */
+const PILE_MOST = 60;
+const PILE_DAYS = 30;
+const sharesPiles = allowance(40, 3600_000);
+/** Friends as the profiles have it: both said yes, and both profiles are on. */
+const areFriends = (a: number, b: number) => ownerById(a)?.profile === 1 && ownerById(b)?.profile === 1 && friendship(a, b) === 'friends';
+
+// The price checks people have shared with you, and who you can share yours with: the people who
+// build these lists with you, and your friends. It is between people, so the shared password has neither.
+app.get('/api/piles', (req): SharedPiles => {
+  if (req.userId == null) return { received: [], to: [] };
+  const rows = db.prepare('SELECT id, from_user, cards, sent_at FROM piles WHERE to_user = ? AND sent_at > ? ORDER BY sent_at DESC').all(req.userId, new Date(Date.now() - PILE_DAYS * 86_400_000).toISOString()) as unknown as { id: number; from_user: number; cards: string; sent_at: string }[];
+  const received = rows.flatMap((r) => {
+    const from = userById(r.from_user);
+    // Asked again on reading: nothing arrives from someone who is no longer a friend or on the same lists.
+    if (!from || (from.owner_id !== req.owner && !areFriends(from.owner_id, req.owner))) return [];
+    // A friend is known by their profile's name, never by the account behind it.
+    const same = from.owner_id === req.owner;
+    return [{ id: r.id, from: same ? from.login : ownerById(from.owner_id)!.name, avatars: same ? (from.avatar ? [from.avatar] : []) : avatarsOf(from.owner_id), cards: JSON.parse(r.cards) as TallyCard[], sentAt: r.sent_at }];
+  });
+  const house = peopleIn(req.owner).filter((m) => m.id !== req.userId).map((m) => ({ member: m.id, name: m.login, avatars: m.avatar ? [m.avatar] : [] }));
+  const friends = allOwners().filter((o) => o.id !== req.owner && areFriends(o.id, req.owner)).map((o) => ({ friend: o.slug, name: o.name, avatars: avatarsOf(o.id) }));
+  return { received, to: [...house, ...friends] };
+});
+
+// Sharing one: to one person on the same lists, or to a friend (everyone who builds that friend's
+// lists). Only card ids are taken; what the other person reads is looked up here. A newer one from
+// the same person takes the place of the last, so nobody can fill somebody's screen.
+app.post<{ Body: { member?: number; friend?: string; ids?: unknown } }>('/api/piles', async (req, reply) => {
+  const { member, friend, ids } = req.body ?? {};
+  const me = req.userId;
+  if (me == null) return reply.code(400).send({ error: 'Sign in as yourself to share a price check.' });
+  const recipients = () => {
+    if (typeof member === 'number') return peopleIn(req.owner).filter((m) => m.id === member && m.id !== me);
+    const them = slugLike(friend) ? ownerBySlug(friend) : undefined;
+    return them && them.id !== req.owner && areFriends(them.id, req.owner) ? peopleIn(them.id) : [];
+  };
+  if (recipients().length === 0) return reply.code(404).send({ error: 'You can share with friends and the people on your lists.' });
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > PILE_MOST || !ids.every(idLike)) return reply.code(400).send({ error: 'Which cards?' });
+  if (!sharesPiles(`user ${me}`)) return reply.code(429).send({ error: 'That is a lot of sharing. Try again in an hour.' });
+  let cards: TallyCard[];
+  try {
+    cards = await Promise.all(
+      [...new Set(ids as string[])].map(async (id) => {
+        const c = oneCard(req.owner, id);
+        if (c) return { id: c.id, name: c.name, number: c.number, setName: c.set_name, image: c.image || null };
+        const s = await fetchCard(id);
+        return { id: s.id, name: s.name, number: s.number, setName: s.setName, image: s.image || null };
+      }),
+    );
+  } catch (err) {
+    return reply.code(502).send({ error: `Couldn't read that card (${why(err)}).` });
+  }
+  // Asked again: the cards took a moment to look up, and a friendship can end in it.
+  const to = recipients();
+  db.prepare('DELETE FROM piles WHERE sent_at < ?').run(new Date(Date.now() - PILE_DAYS * 86_400_000).toISOString());
+  for (const m of to) db.prepare('INSERT OR REPLACE INTO piles (from_user, to_user, cards, sent_at) VALUES (?, ?, ?, ?)').run(me, m.id, JSON.stringify(cards), new Date().toISOString());
+  return { ok: true, to: to.length };
+});
+
+// Taken or turned away: either way it is gone. Only your own; the sender isn't told.
+app.delete<{ Params: { id: string } }>('/api/piles/:id', (req) => {
+  if (req.userId != null) db.prepare('DELETE FROM piles WHERE id = ? AND to_user = ?').run(Number(req.params.id) || 0, req.userId);
+  return { ok: true };
 });
 
 /** A GitHub username: letters, digits and single hyphens, up to 39 characters. */

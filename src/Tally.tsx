@@ -1,10 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { otherPicture, pic, type ListName, type SearchHit } from '../shared/types.ts';
+import { otherPicture, pic, type ListName, type SharedPiles, type TallyCard } from '../shared/types.ts';
 import { api } from './api.ts';
 import { goBack, useBackLayer } from './back.ts';
 import { money } from './format.ts';
 import { Icon } from './Icon.tsx';
 import { t } from './i18n/index.ts';
+import { useSession } from './me.ts';
+import { Faces } from './People.tsx';
 
 /**
  * The price check: a pile of cards to add up, for bargaining over several at a table (owner,
@@ -13,10 +15,9 @@ import { t } from './i18n/index.ts';
  * wish list or the binder, until "Add to binder" puts the whole pile there after a buy (owner,
  * 29 Dec 2026).
  */
-export type TallyCard = Pick<SearchHit, 'id' | 'name' | 'number' | 'setName' | 'image'>;
-
 const KEY = 'tally';
-const MOST = 30;
+/** As many as the server lets anyone share (`PILE_MOST`). */
+export const MOST = 60;
 let cards: TallyCard[] = (() => {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '[]') as TallyCard[];
@@ -41,12 +42,18 @@ export const tally = {
   toggle: (h: TallyCard) => set(cards.some((c) => c.id === h.id) ? cards.filter((c) => c.id !== h.id) : [{ id: h.id, name: h.name, number: h.number, setName: h.setName, image: h.image }, ...cards].slice(0, MOST)),
   remove: (id: string) => set(cards.filter((c) => c.id !== id)),
   clear: () => set([]),
+  /** Somebody else's pile on top of this one; false, and nothing changed, when both don't fit. */
+  merge: (more: TallyCard[]) => {
+    const next = [...more, ...cards.filter((c) => !more.some((m) => m.id === c.id))];
+    if (next.length > MOST) return false;
+    set(next);
+    return true;
+  },
 };
 export const useTally = () => useSyncExternalStore(watch, () => cards);
 
-/** Today's prices for the pile; asked again only when the pile changes. `undefined` while on its way. */
-const known = new Map<string, number | null>();
-export function useWorth(ids: string[]) {
+/** One answer for each card of the pile, kept in `known`; asked for only when the pile changes. `undefined` while on its way. */
+function useEach(ids: string[], known: Map<string, number | null>, ask: (ids: string[]) => Promise<Record<string, number | null>>) {
   const [, redraw] = useState(0);
   const [error, setError] = useState('');
   // The server prices 30 at a time; a longer pile is asked for in turns.
@@ -54,17 +61,23 @@ export function useWorth(ids: string[]) {
   useEffect(() => {
     if (!wanted) return;
     let gone = false;
-    api
-      .worth(wanted.split(','))
-      .then((prices) => {
-        for (const [id, p] of Object.entries(prices)) known.set(id, p);
+    ask(wanted.split(','))
+      .then((answers) => {
+        for (const [id, a] of Object.entries(answers)) known.set(id, a);
         if (!gone) (setError(''), redraw((n) => n + 1));
       })
       .catch((e: Error) => !gone && setError(e.message));
     return () => void (gone = true);
   }, [wanted]);
-  return { price: (id: string) => known.get(id), waiting: !!wanted && !error, error };
+  return { of: (id: string) => known.get(id), waiting: !!wanted && !error, error };
 }
+const prices = new Map<string, number | null>();
+/** Today's prices for the pile. */
+export function useWorth(ids: string[]) {
+  const { of, ...rest } = useEach(ids, prices, api.worth);
+  return { price: of, ...rest };
+}
+const listings = new Map<string, number | null>();
 
 const CUTS = [0.9, 0.85, 0.8] as const;
 
@@ -102,7 +115,153 @@ export function TallyBar({ onBinder }: { onBinder: (ids: string[]) => void }) {
   );
 }
 
-function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinder: (ids: string[]) => void }) {
+/**
+ * TCGplayer's Mass Entry page with one of each of these products filled in ("1-623588||1-562018":
+ * a product number is one exact card, where a name could be any printing of it). Its address takes
+ * cards and nothing else: the condition can only be chosen on the page itself (looked into on 30 Dec 2026).
+ */
+const cartUrl = (products: number[]) => `https://www.tcgplayer.com/massentry?productline=Pokemon&c=${encodeURIComponent(products.map((p) => `1-${p}`).join('||'))}`;
+
+/** Buying the whole pile on TCGplayer, and sharing it with someone in the app (owner, 30 Dec 2026). */
+function BuyAndShare({ pile }: { pile: TallyCard[] }) {
+  const { session } = useSession();
+  const ids = pile.map((c) => c.id);
+  const listing = useEach(ids, listings, api.listings);
+  const products = [...new Set(ids.flatMap((id) => listing.of(id) ?? []))];
+  const missing = ids.filter((id) => listing.of(id) === null).length;
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState<SharedPiles['to'] | null>(null);
+  const [error, setError] = useState('');
+  // Who has it, and which cards they were given: with another card on the pile it can be shared again.
+  const [sent, setSent] = useState<Record<string, string>>({});
+  const now = ids.join();
+  const keyOf = (p: SharedPiles['to'][number]) => p.friend ?? `member ${p.member}`;
+  useEffect(() => {
+    if (open && !to) api.piles().then((p) => setTo(p.to), (e: Error) => setError(e.message));
+  }, [open, to]);
+  const share = (p: SharedPiles['to'][number]) => {
+    setError('');
+    setSent((was) => ({ ...was, [keyOf(p)]: '…' }));
+    api.sharePile(p, ids).then(
+      () => setSent((was) => ({ ...was, [keyOf(p)]: now })),
+      (e: Error) => (setError(e.message), setSent(({ [keyOf(p)]: _, ...rest }) => rest)),
+    );
+  };
+  return (
+    <div className="tally-buy">
+      <div className="tally-buy-row">
+        {!listing.waiting && products.length > 0 ? (
+          <a className="btn" href={cartUrl(products)} target="_blank" rel="noreferrer">
+            {t.tally.buy} <Icon name="out" />
+          </a>
+        ) : (
+          <button className="btn" disabled>
+            {t.tally.buy} <Icon name="out" />
+          </button>
+        )}
+        {session.me?.login && (
+          <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon name="people" /> {t.tally.share}
+          </button>
+        )}
+      </div>
+      {missing > 0 && <p className="hint">{t.tally.notListed(missing)}</p>}
+      <p className="hint">{t.tally.buyHint}</p>
+      {open && (
+        <div className="tally-share">
+          {to?.length === 0 && <p className="hint">{t.tally.nobody}</p>}
+          {!!to?.length && (
+            <ul aria-label={t.tally.shareWith}>
+              {to.map((p) => {
+                const state = sent[keyOf(p)];
+                return (
+                  <li key={keyOf(p)}>
+                    <Faces avatars={p.avatars} />
+                    <span>
+                      <b>{p.name}</b>
+                      <small>{p.friend ? t.tally.friend : t.tally.sameLists}</small>
+                    </span>
+                    {state === now ? (
+                      <span className="tally-shared" role="status">
+                        <Icon name="check" /> {t.tally.shared}
+                      </span>
+                    ) : (
+                      <button className="btn" disabled={state === '…'} onClick={() => share(p)} aria-label={`${t.tally.shareWith} ${p.name}`}>
+                        {state === '…' ? t.tally.sharing : t.tally.share}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+      {(error || listing.error) && (
+        <p className="note note--bad" role="alert">
+          {error || listing.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Price checks shared with you, at the top of every main screen until you add or dismiss them. Asked
+ * for on opening, on coming back to the app, and every so often while it is in view, since the other
+ * person may be standing beside you. `onTaken` is called when one has gone on your own pile.
+ */
+export function SharedWithYou({ onTaken }: { onTaken: () => void }) {
+  const { session } = useSession();
+  const [piles, setPiles] = useState<SharedPiles['received']>([]);
+  const [error, setError] = useState('');
+  const signedIn = !!session.me?.login;
+  useEffect(() => {
+    if (!signedIn) return;
+    const look = () => void (document.hidden || api.piles().then((p) => setPiles(p.received), () => {}));
+    look();
+    const every = setInterval(look, 30_000);
+    document.addEventListener('visibilitychange', look);
+    return () => (clearInterval(every), document.removeEventListener('visibilitychange', look));
+  }, [signedIn]);
+  const drop = (id: number) => {
+    setError('');
+    setPiles((was) => was.filter((p) => p.id !== id));
+    api.dropPile(id).catch(() => {}); // it shows again next time, and can be dismissed again
+  };
+  if (piles.length === 0) return null;
+  return (
+    <div className="shared-piles">
+      {piles.map((p) => (
+        <section key={p.id} aria-label={t.tally.from(p.from)}>
+          <Faces avatars={p.avatars} />
+          <span className="shared-who">
+            <b>{t.tally.from(p.from)}</b>
+            <small>{t.common.cards(p.cards.length)}</small>
+          </span>
+          <span className="shared-cards" aria-hidden>
+            {p.cards.slice(0, 5).map((c) => c.image && <img key={c.id} src={pic(c.image, 'low')} onError={otherPicture(c.id)} alt="" />)}
+          </span>
+          <span className="shared-acts">
+            <button className="btn" onClick={() => (tally.merge(p.cards) ? (drop(p.id), onTaken()) : setError(t.tally.tooMany(MOST)))}>
+              {t.tally.take}
+            </button>
+            <button className="btn btn--quiet" onClick={() => drop(p.id)}>
+              {t.tally.dismiss}
+            </button>
+          </span>
+        </section>
+      ))}
+      {error && (
+        <p className="note note--bad" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinder: (ids: string[]) => void }) {
   useBackLayer(onClose);
   const pile = useTally();
   const { price, waiting, error } = useWorth(pile.map((c) => c.id));
@@ -187,6 +346,7 @@ function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinder: (ids
             {unpriced > 0 && (
               <p className="hint">{t.tally.unpriced(unpriced)}</p>
             )}
+            <BuyAndShare pile={pile} />
             {/* Bought the lot: everything on the pile goes to the binder in one press. */}
             <div className="tally-add">
               {lists && there === pile.length ? (

@@ -1,7 +1,7 @@
 import type { BinderPage, PackSet, PulledCard } from '../shared/types.ts';
 import { t } from './i18n/index.ts';
 import { fromServer } from './i18n/server.ts';
-import type { AdminPeople, BinderFor, CardDetail, Collection, FriendState, Household, JoinOffer, ListName, Person, PersonBinder, Profile, PricePoint, ScanResult, Session, Trend, SearchHit, Series, Status, WishCard } from '../shared/types.ts';
+import type { AdminPeople, BinderFor, CardDetail, Collection, FriendState, Household, JoinOffer, ListName, Person, PersonBinder, Profile, PricePoint, ScanResult, Session, Trend, SearchHit, Series, SharedPiles, Status, WishCard } from '../shared/types.ts';
 
 /** A nickname for a Pokémon; `added` ones were added by the site's owners, the rest come with the site. */
 export interface Nickname {
@@ -35,6 +35,11 @@ export const api = {
   artists: (q: string, signal?: AbortSignal) => call<string[]>(`/artists?q=${encodeURIComponent(q)}`, { signal }),
   /** Cards the live scanner named, as found cards with pictures. */
   worth: (ids: string[]) => call<Record<string, number | null>>(`/worth?ids=${ids.map(encodeURIComponent).join(',')}`),
+  /** Each card's product number on TCGplayer; null where it isn't listed. */
+  listings: (ids: string[]) => call<Record<string, number | null>>(`/listings?ids=${ids.map(encodeURIComponent).join(',')}`),
+  piles: () => call<SharedPiles>('/piles'),
+  sharePile: (to: { member?: number; friend?: string }, ids: string[]) => call<{ ok: true }>('/piles', { method: 'POST', body: JSON.stringify({ member: to.member, friend: to.friend, ids }) }),
+  dropPile: (id: number) => call<{ ok: true }>(`/piles/${id}`, { method: 'DELETE' }),
   hits: (ids: string[]) => call<SearchHit[]>(`/hits?ids=${ids.map(encodeURIComponent).join(',')}`),
   scannerReady: () => call<{ ready: boolean }>('/scanner'),
   sets: () => call<Series[]>('/sets'),

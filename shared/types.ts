@@ -80,6 +80,16 @@ export interface SearchHit {
   list: ListName | null;
 }
 
+/** A card on the price check, and all that is sent of it when one is shared. */
+export type TallyCard = Pick<SearchHit, 'id' | 'name' | 'number' | 'setName' | 'image'>;
+
+/** Price checks shared with you, and who yours can go to. */
+export interface SharedPiles {
+  received: { id: number; from: string; avatars: string[]; cards: TallyCard[]; sentAt: string }[];
+  /** Someone on the same lists (`member`) or a friend's lists (`friend`, their address). */
+  to: { member?: number; friend?: string; name: string; avatars: string[] }[];
+}
+
 export interface CardSet {
   id: string;
   name: string;

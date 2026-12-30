@@ -10,6 +10,7 @@ Written in plain words by a hobbyist, not by a lawyer.
 - **If you sign in without an invitation, that asks to join:** your name, picture and any note you write are kept until the site's owner answers, for 30 days after a no (so you can't be asked about again and again), and for as long as a block stands.
 - **What you make:** your wish list and binder, notes, target prices, binder pages, the name you give your binder, what you chose to show on your profile, and who your friends are.
 - **An invite link you make** to share your lists: only a scrambled form of it, for a week or until it is used.
+- **A price check you share:** which cards, and who it is for, until they add or dismiss it, or for 30 days.
 - **A sign-in cookie**, so you stay signed in on that device for up to a year. It is the only cookie.
 - **When you were last seen** (a date), so the person running the site can tell which accounts are in use.
 - **That you have seen the welcome tour**, so it doesn't start again on your other devices.

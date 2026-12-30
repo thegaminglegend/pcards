@@ -381,6 +381,47 @@ describe('sharing one collection', () => {
     expect((await wife.get('/api/admin/people')).statusCode).toBe(403);
   });
 
+  it('a price check goes to someone on the same lists or to a friend, and to nobody else', async () => {
+    const pilesOf = async (who: Who) => (await who.get('/api/piles')).json() as { received: { id: number; from: string; cards: { id: string; name: string }[] }[]; to: { member?: number; friend?: string; name: string }[] };
+    const idOf = (login: string) => (db.prepare('SELECT id FROM users WHERE login = ?').get(login) as { id: number }).id;
+    expect((await out.get('/api/piles')).statusCode).toBe(401);
+    expect((await pilesOf(boss)).to).toEqual([{ member: idOf('wife'), name: 'wife', avatars: expect.any(Array) }, { friend: 'friend', name: 'friend', avatars: [] }]);
+    expect((await pilesOf(stranger)).to).toEqual([]);
+    // Across the table: she picked them, he buys them. What arrives is looked up by the server, not taken from her.
+    expect((await wife.send('POST', '/api/piles', { member: idOf('Boss'), ids: ['sv1-1', 'sv1-3'], cards: [{ name: 'made up' }] })).statusCode).toBe(200);
+    const got = (await pilesOf(boss)).received;
+    expect(got).toMatchObject([{ from: 'wife', cards: [{ id: 'sv1-1', name: 'Sprigatito' }, { id: 'sv1-3', name: 'Meowscarada' }] }]);
+    expect(JSON.stringify(got)).not.toMatch(/from her|Osaka|made up/);
+    // A newer one takes the place of the last. It is his alone: she and a friend don't see it, or get rid of it.
+    await wife.send('POST', '/api/piles', { member: idOf('Boss'), ids: ['sv2-1'] });
+    const [one, ...more] = (await pilesOf(boss)).received;
+    expect([one!.cards.map((c) => c.id), more]).toEqual([['sv2-1'], []]);
+    expect((await pilesOf(wife)).received).toEqual([]);
+    await friend.send('DELETE', `/api/piles/${one!.id}`);
+    expect((await pilesOf(boss)).received).toHaveLength(1);
+    await boss.send('DELETE', `/api/piles/${one!.id}`);
+    expect((await pilesOf(boss)).received).toEqual([]);
+    // A friend's goes to everyone on those lists, under the friend's profile name.
+    expect((await friend.send('POST', '/api/piles', { friend: 'ours', ids: ['sv1-2'] })).json()).toEqual({ ok: true, to: 2 });
+    for (const who of [boss, wife]) expect((await pilesOf(who)).received).toMatchObject([{ from: 'friend' }]);
+    // Nobody else: a stranger, by either way in; someone else's housemate; yourself; nonsense.
+    for (const to of [{ friend: 'ours' }, { member: idOf('Boss') }, { friend: 'no-such-one' }, { member: 'x' }, {}]) expect((await stranger.send('POST', '/api/piles', { ...to, ids: ['sv1-1'] })).statusCode).toBe(404);
+    expect((await boss.send('POST', '/api/piles', { member: idOf('Boss'), ids: ['sv1-1'] })).statusCode).toBe(404);
+    for (const ids of [undefined, [], 'sv1-1', ['../x'], [{}], Array.from({ length: 61 }, (_, i) => `sv1-${i}`)]) expect((await boss.send('POST', '/api/piles', { friend: 'friend', ids })).statusCode).toBe(400);
+    // A profile switched off ends it at once, for what is waiting too.
+    await friend.send('PATCH', '/api/collection', { profile: false });
+    expect((await pilesOf(boss)).received).toEqual([]);
+    expect((await boss.send('POST', '/api/piles', { friend: 'friend', ids: ['sv1-1'] })).statusCode).toBe(404);
+    await friend.send('PATCH', '/api/collection', { profile: true });
+    db.exec("UPDATE piles SET sent_at = '2020-01-01T00:00:00.000Z'");
+    expect((await pilesOf(boss)).received).toEqual([]);
+    db.exec('DELETE FROM piles');
+  });
+
+  it('knows the TCGplayer listing of each card on a price check', async () => {
+    expect((await friend.get('/api/listings?ids=sv1-1,sv1-3,sv9-9')).json()).toEqual({ 'sv1-1': 100, 'sv1-3': 100, 'sv9-9': null });
+  });
+
   it('says, to someone who shares lists already, that joining means leaving those', async () => {
     const theirs = await newLink(friend);
     expect((await wife.send('POST', '/api/household/peek', { token: theirs })).json()).toMatchObject({ name: 'friend', leaving: true, yours: 0 });

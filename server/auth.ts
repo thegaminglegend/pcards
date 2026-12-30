@@ -118,7 +118,7 @@ function cookieOf(req: FastifyRequest, name = COOKIE) {
   return null;
 }
 
-const userById = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow | undefined;
+export const userById = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow | undefined;
 
 /** When each person was last noted as seen, so that isn't written on every request. */
 const seen = new Map<number, number>();
@@ -538,6 +538,7 @@ export function removePerson(userId: number, lists: boolean): boolean {
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM identities WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM tours WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM piles WHERE from_user = ?1 OR to_user = ?1').run(userId);
     db.prepare('DELETE FROM users WHERE id = ?').run(userId);
     const empty = user.owner_id !== HOME && !db.prepare('SELECT 1 FROM users WHERE owner_id = ?').get(user.owner_id);
     if (empty && lists) deleteCollection(user.owner_id);
@@ -566,7 +567,7 @@ const LINK_DAYS = 7;
 const makesLinks = allowance(10, 3600_000);
 const triesLinks = allowance(20, 10 * 60_000);
 
-const peopleIn = (owner: number) => db.prepare('SELECT id, login, avatar FROM users WHERE owner_id = ? ORDER BY id').all(owner) as unknown as { id: number; login: string; avatar: string | null }[];
+export const peopleIn = (owner: number) => db.prepare('SELECT id, login, avatar FROM users WHERE owner_id = ? ORDER BY id').all(owner) as unknown as { id: number; login: string; avatar: string | null }[];
 /** The link a token opens, if it is one of ours, unused and in date. Only the token's hash is kept. */
 function linkOf(token: unknown) {
   if (typeof token !== 'string' || !/^[\w-]{40,64}$/.test(token)) return undefined;
