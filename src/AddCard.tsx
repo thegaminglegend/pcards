@@ -463,8 +463,8 @@ export function AddCard({ list, photo, first = null, startLive = false, onClose,
         )}
       </div>
       <ToTop target={body} className="to-top--sheet" />
-      <TallyBar onBinder={(ids) => ids.forEach((id) => onChange(id, 'binder'))} />
-      {live && <LiveScan onClose={() => setLive(false)} onChange={onChange} onLook={setLook} />}
+      <TallyBar onLists={(ids, now) => ids.forEach((id) => onChange(id, now))} onChanged={() => (changed.current = true)} />
+      {live && <LiveScan onClose={() => setLive(false)} onChange={onChange} onChanged={() => (changed.current = true)} onLook={setLook} />}
       {look && (
         <Detail
           id={look}

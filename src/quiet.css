@@ -2548,11 +2548,33 @@ ul.list,
 }
 .tally-rows li {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+/* The row itself opens the card's page. */
+.tally-look {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--edge);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tally-look:active {
+  opacity: 0.6;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tally-look:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .tally-rows img,
 .tally-blank {

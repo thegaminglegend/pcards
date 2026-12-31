@@ -368,10 +368,10 @@ export function App() {
         <ToTop />
       </div>
       {/* The price check's running total, once a card on a shelf has been tagged (the tag on each tile). */}
-      {side === '' && <TallyBar onBinder={load} />}
+      {side === '' && <TallyBar onChanged={load} />}
       <footer className="foot">{t.app.foot}</footer>
 
-      {piling && <TallySheet onClose={() => setPiling(false)} onBinder={load} />}
+      {piling && <TallySheet onClose={() => setPiling(false)} onChanged={load} />}
       {open && <Detail id={open} around={around} onGo={setOpen} onClose={() => setOpen(null)} onChanged={load} />}
       {adding && (
         <AddCard

@@ -18,7 +18,7 @@ import { TallyBar } from './Tally.tsx';
  * names joins the list underneath with the usual Wish list and Binder buttons, and it looks for
  * the next one by itself. When it can't decide between a few cards it asks which.
  */
-export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; onChange: (id: string, now: ListName | null) => void; onLook: (id: string) => void }) {
+export function LiveScan({ onClose, onChange, onChanged, onLook }: { onClose: () => void; onChange: (id: string, now: ListName | null) => void; onChanged: () => void; onLook: (id: string) => void }) {
   useBackLayer(onClose);
   const scan = useCardScanner({ indexUrl: '/api/card-index/', worker: () => new ScanWorker() });
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -149,7 +149,7 @@ export function LiveScan({ onClose, onChange, onLook }: { onClose: () => void; o
         {!checking && found.length === 0 && !choice && status !== 'loading' && !scan.error && <p className="hint">{t.scan.privacy}</p>}
       </div>
       {/* The price check belongs to scanning; over a condition check it only covered the result. */}
-      {!checking && <TallyBar onBinder={(ids) => ids.forEach((id) => changed(id, 'binder'))} />}
+      {!checking && <TallyBar onLists={(ids, now) => ids.forEach((id) => changed(id, now))} onChanged={onChanged} />}
     </div>
   );
 }

@@ -1,7 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { otherPicture, pic, type ListName, type SharedPiles, type TallyCard } from '../shared/types.ts';
 import { api } from './api.ts';
 import { goBack, useBackLayer } from './back.ts';
+import { Detail } from './Detail.tsx';
+import { onFindFrom } from './findFrom.ts';
 import { money } from './format.ts';
 import { Icon } from './Icon.tsx';
 import { t } from './i18n/index.ts';
@@ -91,11 +93,16 @@ async function toBinder(id: string, on: ListName | null) {
   if (now === 'wish') await api.update(id, { list: 'binder', gotBy: null });
 }
 
-/**
- * The pill that floats at the bottom of the search and scan screens once the pile has a card in it.
- * `onBinder` is told which cards the pile has just put in the binder.
- */
-export function TallyBar({ onBinder }: { onBinder: (ids: string[]) => void }) {
+/** What the screen under the price check needs to hear of. */
+interface Told {
+  /** These cards are on this list now, or on none. */
+  onLists?: (ids: string[], now: ListName | null) => void;
+  /** Something about your cards changed: read them again when convenient. */
+  onChanged: () => void;
+}
+
+/** The pill that floats at the bottom of the search and scan screens once the pile has a card in it. */
+export function TallyBar(told: Told) {
   const pile = useTally();
   const [open, setOpen] = useState(false);
   const { price, waiting } = useWorth(pile.map((c) => c.id));
@@ -110,7 +117,7 @@ export function TallyBar({ onBinder }: { onBinder: (ids: string[]) => void }) {
           <b>{waiting ? '…' : money(total)}</b>
         </button>
       )}
-      {open && <TallySheet onClose={() => setOpen(false)} onBinder={onBinder} />}
+      {open && <TallySheet onClose={() => setOpen(false)} {...told} />}
     </>
   );
 }
@@ -261,8 +268,14 @@ export function SharedWithYou({ onTaken }: { onTaken: () => void }) {
   );
 }
 
-export function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinder: (ids: string[]) => void }) {
+export function TallySheet({ onClose, onLists, onChanged }: Told & { onClose: () => void }) {
   useBackLayer(onClose);
+  // A card of the pile opened on its own page, over this one (owner, 30 Dec 2026).
+  const [look, setLook] = useState<string | null>(null);
+  // A link on that page (its artist, its expansion) leads to the find screen, so this one makes way.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => onFindFrom(() => closeRef.current()), []);
   const pile = useTally();
   const { price, waiting, error } = useWorth(pile.map((c) => c.id));
   const total = pile.reduce((sum, c) => sum + (price(c.id) ?? 0), 0);
@@ -299,7 +312,7 @@ export function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinde
         }
       }),
     );
-    if (done.length) onBinder(done);
+    if (done.length) (onLists?.(done, 'binder'), onChanged());
     setLists((was) => new Map([...(was ?? []), ...done.map((id) => [id, 'binder'] as const)]));
     setAdded((n) => n + done.length);
     // All in: the pile has done its job. If some failed, they stay on it to try again.
@@ -368,14 +381,16 @@ export function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinde
             <ul className="tally-rows">
               {pile.map((c) => (
                 <li key={c.id}>
-                  {c.image ? <img src={pic(c.image, 'low')} onError={otherPicture(c.id)} alt="" loading="lazy" /> : <span className="tally-blank" />}
-                  <span className="tally-name">
-                    <b>{c.name}</b>
-                    <small>
-                      <span>{c.setName}</span> · {c.number}
-                    </small>
-                  </span>
-                  <span className="tally-price">{price(c.id) === undefined ? '…' : money(price(c.id))}</span>
+                  <button className="tally-look" onClick={() => setLook(c.id)} aria-label={t.find.lookCloser(c.name, `${c.setName} ${c.number}`)}>
+                    {c.image ? <img src={pic(c.image, 'low')} onError={otherPicture(c.id)} alt="" loading="lazy" /> : <span className="tally-blank" />}
+                    <span className="tally-name">
+                      <b>{c.name}</b>
+                      <small>
+                        <span>{c.setName}</span> · {c.number}
+                      </small>
+                    </span>
+                    <span className="tally-price">{price(c.id) === undefined ? '…' : money(price(c.id))}</span>
+                  </button>
                   <button className="btn btn--icon btn--quiet" onClick={() => tally.remove(c.id)} aria-label={t.tally.takeOff(c.name)}>
                     <Icon name="close" />
                   </button>
@@ -389,6 +404,23 @@ export function TallySheet({ onClose, onBinder }: { onClose: () => void; onBinde
           </>
         )}
       </div>
+      {look && (
+        <Detail
+          id={look}
+          around={pile.map((c) => c.id)}
+          onGo={setLook}
+          onClose={() => setLook(null)}
+          onChanged={onChanged}
+          onListChange={(id, now) => {
+            setLists((was) => {
+              const next = new Map(was ?? []);
+              now ? next.set(id, now) : next.delete(id);
+              return was && next;
+            });
+            onLists?.([id], now);
+          }}
+        />
+      )}
     </div>
   );
 }
