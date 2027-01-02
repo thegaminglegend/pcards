@@ -55,8 +55,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 let lastRefresh: string | null = null;
 
+/**
+ * A card's page on TCGplayer, showing Near Mint copies in English only: it lists the cheapest first
+ * whatever their condition, and the owner only buys Near Mint (1 Jan 2027). A card with no product
+ * number gets a search instead, left open, since the filter there would hide a card with none for sale.
+ */
 function tcgplayerUrl(c: CardRow) {
-  return c.product_id != null ? `https://www.tcgplayer.com/product/${c.product_id}` : `https://www.tcgplayer.com/search/all/product?q=${encodeURIComponent(`${c.name} ${c.number}`)}`;
+  return c.product_id != null ? `https://www.tcgplayer.com/product/${c.product_id}?Language=English&Condition=Near+Mint` : `https://www.tcgplayer.com/search/all/product?q=${encodeURIComponent(`${c.name} ${c.number}`)}`;
 }
 
 function view(c: CardRow): CardDetail {
